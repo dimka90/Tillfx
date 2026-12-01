@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isAddress, type Address } from 'viem';
 import { z } from 'zod';
 import {
+  deriveDisplayNameFromEmail,
   findMerchantByEmail,
   findMerchantByWallet,
   registerMerchant,
   setMerchantSessionCookie,
   toPublicMerchant,
 } from '@/lib/auth';
-import { getAgentAddress } from '@/lib/registry-client';
 import { mutateStore } from '@/lib/store';
 
 const privySyncSchema = z.object({
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       ? `${parsed.data.walletAddress.toLowerCase()}@wallet.tillfx.celo`
       : `${parsed.data.privyUserId.replace(/[^a-zA-Z0-9_-]/g, '')}@privy.tillfx.celo`);
 
-  const walletAddress = (parsed.data.walletAddress || getAgentAddress() || null) as Address | null;
+  const walletAddress = (parsed.data.walletAddress ?? null) as Address | null;
 
   let merchant =
     (parsed.data.email ? findMerchantByEmail(normalizedEmail) : null) ??
@@ -51,15 +51,15 @@ export async function POST(request: NextRequest) {
   if (!merchant) {
     const derivedName =
       parsed.data.googleName?.trim() ||
-      (parsed.data.email ? parsed.data.email.split('@')[0] : null) ||
-      (walletAddress ? `Merchant ${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}` : 'TillFX Merchant');
+      (parsed.data.email ? deriveDisplayNameFromEmail(parsed.data.email) : null) ||
+      (walletAddress ? `Merchant ${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}` : 'TillFX Workspace');
 
     merchant = registerMerchant({
       email: normalizedEmail,
       businessName: derivedName,
       walletAddress,
     });
-  } else if (walletAddress && !merchant.walletAddress) {
+  } else if (walletAddress && merchant.walletAddress?.toLowerCase() !== walletAddress.toLowerCase()) {
     const merchantId = merchant.id;
     mutateStore((db) => {
       const m = db.merchants.find((x) => x.id === merchantId);

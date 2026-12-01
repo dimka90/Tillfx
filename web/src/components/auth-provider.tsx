@@ -61,11 +61,11 @@ interface Eip1193Provider {
  */
 function PrivyAuthBridge({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { authenticated, user, logout: privyLogout } = usePrivy();
+  const { ready, authenticated, user, logout: privyLogout } = usePrivy();
   const [merchant, setMerchant] = useState<MerchantSession | null>(null);
   const [loading, setLoading] = useState(true);
   const redirectTargetRef = useRef<string | null>(null);
-  const syncedPrivyIdRef = useRef<string | null>(null);
+  const syncedKeyRef = useRef<string | null>(null);
 
   const refreshMerchant = useCallback(async () => {
     try {
@@ -93,8 +93,9 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       },
       redirectAfter: boolean,
     ) => {
-      if (syncedPrivyIdRef.current === privyUser.id && !redirectAfter) return;
-      syncedPrivyIdRef.current = privyUser.id;
+      const syncKey = `${privyUser.id}:${privyUser.wallet?.address ?? ''}`;
+      if (syncedKeyRef.current === syncKey && !redirectAfter) return;
+      syncedKeyRef.current = syncKey;
       const email = privyUser.google?.email ?? privyUser.email?.address ?? null;
       const res = await fetch('/api/auth/privy', {
         method: 'POST',
@@ -127,10 +128,15 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (authenticated && user && !merchant) {
+    if (!ready || !authenticated || !user) return;
+    const needsSync =
+      !merchant ||
+      (user.wallet?.address &&
+        merchant.walletAddress?.toLowerCase() !== user.wallet.address.toLowerCase());
+    if (needsSync) {
       void syncPrivyUser(user, false);
     }
-  }, [authenticated, user, merchant, syncPrivyUser]);
+  }, [ready, authenticated, user, merchant, syncPrivyUser]);
 
   const openAuthModal = useCallback(
     (redirectTo = '/dashboard') => {
@@ -139,13 +145,17 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
         return;
       }
       redirectTargetRef.current = redirectTo;
+      if (authenticated && user) {
+        void syncPrivyUser(user, true);
+        return;
+      }
       login();
     },
-    [login, merchant, router],
+    [authenticated, login, merchant, router, syncPrivyUser, user],
   );
 
   const logout = useCallback(async () => {
-    syncedPrivyIdRef.current = null;
+    syncedKeyRef.current = null;
     await fetch('/api/auth/logout', { method: 'POST' });
     if (authenticated) {
       await privyLogout().catch(() => {});
@@ -493,6 +503,7 @@ export function TillFXAuthProvider({ children }: { children: ReactNode }) {
           appearance: {
             theme: 'light',
             accentColor: '#12805f',
+            logo: '/tillfx-mark.svg',
             landingHeader: 'Welcome to TillFX',
             loginMessage: 'Log in or create an account. Nothing to install.',
             showWalletLoginFirst: false,
