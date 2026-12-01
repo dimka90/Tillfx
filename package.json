@@ -17,5 +17,6 @@
     "deploy:registry": "node --env-file=.env --import tsx/esm scripts/deploy-registry.ts",
     "register:8004": "node --env-file=.env --import tsx/esm scripts/register-erc8004.ts",
     "init:altana": "node --env-file=.env --import tsx/esm scripts/init-altana-wallet.ts"
-  }
+  },
+  "type": "module"
 }
