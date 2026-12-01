@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  deriveDisplayNameFromEmail,
   findMerchantByEmail,
+  findOrCreatePasswordlessMerchant,
   hashPassword,
   registerMerchant,
   signSessionToken,
@@ -53,6 +55,25 @@ describe('merchant auth helpers', () => {
           file,
         ),
       ).toThrow(/already exists/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('creates or signs in passwordless email users without requiring password or business name', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tillfx-pwless-'));
+    const file = join(dir, 'store.json');
+    try {
+      expect(deriveDisplayNameFromEmail('ada.okafor99@gmail.com')).toBe('Ada Okafor');
+
+      const first = findOrCreatePasswordlessMerchant('Ada.Okafor@gmail.com', file);
+      expect(first.isNew).toBe(true);
+      expect(first.merchant.passwordHash).toBeNull();
+      expect(first.merchant.businessName).toBe('Ada Okafor');
+
+      const second = findOrCreatePasswordlessMerchant('ada.okafor@gmail.com', file);
+      expect(second.isNew).toBe(false);
+      expect(second.merchant.id).toBe(first.merchant.id);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

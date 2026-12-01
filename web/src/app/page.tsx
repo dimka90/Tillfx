@@ -14,21 +14,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
+import { HeroConstellation } from '@/components/hero-constellation';
+import { HeroFeatureMarquee } from '@/components/hero-feature-marquee';
 import { HomeCodeCard } from '@/components/home-code-card';
 import { StartTillFXButton } from '@/components/home-cta-buttons';
 import { TopNav } from '@/components/nav';
 import { celoscanAddressUrl, celoscanTxUrl } from '@/lib/celo';
-
-const TICKER_ITEMS = [
-  { label: 'Nigerian bank transfers', badge: null },
-  { label: 'Receive USD₮ & cNGN', badge: null },
-  { label: 'Agent payments (x402)', badge: 'LIVE' },
-  { label: '2-line checkout.js', badge: null },
-  { label: 'QR Shop Till', badge: null },
-  { label: '5-Layer Scam Guard', badge: null },
-  { label: 'Altana EIP-7702 Caps', badge: null },
-  { label: '367 Nigerian banks', badge: null },
-];
 
 const FAQS = [
   {
@@ -67,146 +58,47 @@ export default function HomePage() {
       <TopNav />
 
       <main>
-        {/* HERO — Airy Warm Paper + Floating Sculptural Cards */}
-        <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-20">
-          <div className="grid items-center gap-12 lg:grid-cols-12">
-            {/* Left Copy */}
-            <div className="lg:col-span-6">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                Payments for shops, suppliers &amp; AI agents
-              </p>
+        {/* FIRST VIEWPORT FOLD — Airy Hero + Live Animated Constellation + Bottom-Anchored Icon Carousel */}
+        <section className="flex min-h-[calc(100svh-68px)] flex-col justify-between">
+          <div className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-10 sm:px-6 lg:py-12">
+            <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-8">
+              {/* Left Copy */}
+              <div className="lg:col-span-6">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Payments for shops, suppliers &amp; AI agents
+                </p>
 
-              <h1 className="mt-4 font-display text-[48px] font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--ink)] sm:text-[68px]">
-                Naira and USD₮, both ways.
-              </h1>
+                <h1 className="mt-4 font-display text-[48px] font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--ink)] sm:text-[66px]">
+                  Naira and USD₮, both ways.
+                </h1>
 
-              <p className="mt-6 max-w-md text-[16px] leading-[1.6] text-[var(--muted)]">
-                Accept Nigerian bank transfers, Celo <strong className="text-[var(--ink)]">cNGN</strong>{' '}
-                &amp; <strong className="text-[var(--ink)]">USD₮</strong>, and AI agent{' '}
-                <strong className="text-[var(--ink)]">x402</strong> checkouts. Hold USD₮ in a
-                non-custodial Altana wallet and pay verified suppliers safely.
-              </p>
+                <p className="mt-6 max-w-md text-[16px] leading-[1.6] text-[var(--muted)]">
+                  Accept Nigerian bank transfers, Celo <strong className="text-[var(--ink)]">cNGN</strong>{' '}
+                  &amp; <strong className="text-[var(--ink)]">USD₮</strong>, and AI agent{' '}
+                  <strong className="text-[var(--ink)]">x402</strong> checkouts. Hold USD₮ in a
+                  non-custodial Altana wallet and pay verified suppliers safely.
+                </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <StartTillFXButton label="Start with TillFX" variant="emerald" />
-                <a
-                  href="#business"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
-                >
-                  See how it works <ArrowRight className="h-4 w-4" />
-                </a>
+                <div className="mt-8 flex flex-wrap items-center gap-4">
+                  <StartTillFXButton label="Start with TillFX" variant="emerald" />
+                  <a
+                    href="#business"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
+                  >
+                    See how it works <ArrowRight className="h-4 w-4" />
+                  </a>
+                </div>
               </div>
-            </div>
 
-            {/* Right Floating Layered Cards Composition */}
-            <div className="relative mx-auto w-full max-w-[520px] py-4 lg:col-span-6">
-              {/* Soft Ambient Radial Glow */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-6 rounded-full bg-gradient-to-tr from-[#d9efe5] via-[#f4eee4] to-transparent opacity-80 blur-3xl"
-              />
-
-              <div className="relative min-h-[370px] sm:min-h-[410px]">
-                {/* Back-Left Treasury Card */}
-                <div className="tillfx-float absolute left-2 top-0 w-[235px] -rotate-3 rounded-[22px] border border-[var(--border)] bg-white/95 p-5 shadow-[0_18px_45px_rgba(17,21,20,0.06)] backdrop-blur sm:left-6 sm:w-[260px]">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                    Your Altana Treasury
-                  </p>
-                  <p className="mt-1.5 font-display text-2xl font-extrabold text-[var(--ink)]">
-                    USD₮
-                  </p>
-                  <p className="mt-0.5 text-xs text-[var(--muted)]">
-                    Non-custodial on Celo 42220
-                  </p>
-                  <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
-                    Cap enforced · $25/wk
-                  </div>
-                </div>
-
-                {/* Right Mini Supplier Payout Card */}
-                <div className="tillfx-float-delayed absolute right-0 top-12 w-[170px] rotate-3 rounded-[20px] border border-[var(--border)] bg-white/95 p-4 shadow-[0_16px_40px_rgba(17,21,20,0.06)] sm:right-2 sm:w-[190px]">
-                  <div className="flex items-center justify-between">
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
-                      <Check className="h-4 w-4" />
-                    </span>
-                    <span className="font-mono text-[10px] text-[var(--muted)]">Textile FX</span>
-                  </div>
-                  <p className="tnum mt-3 font-display text-xl font-extrabold text-[var(--ink)]">
-                    ₦25,000
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[var(--muted)]">Paid in cNGN</p>
-                  <p className="mt-2 font-mono text-[10px] font-semibold text-[var(--brand)]">
-                    Verified supplier ✓
-                  </p>
-                </div>
-
-                {/* Floating Alert Pill (Scam Blocked) */}
-                <div className="absolute left-0 top-[148px] z-20 inline-flex items-center gap-2 rounded-full border border-[#f4d4d4] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--ink)] shadow-[0_12px_30px_rgba(17,21,20,0.08)]">
-                  <span className="h-2 w-2 rounded-full bg-[var(--danger)]" />
-                  Scam invoice stopped
-                </div>
-
-                {/* Center-Front Main Bank Transfer Card */}
-                <div className="absolute bottom-8 left-4 right-4 z-10 rounded-[24px] border border-[var(--border)] bg-white p-5 shadow-[0_24px_60px_rgba(17,21,20,0.09)] sm:left-10 sm:right-10 sm:p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-[var(--panel)] px-2.5 py-1">
-                      <span className="grid h-4 w-4 place-items-center rounded bg-[var(--ink)] font-mono text-[8px] font-bold text-[var(--mint)]">
-                        TF
-                      </span>
-                      <span className="text-[11px] font-semibold text-[var(--ink)]">
-                        TillFX Checkout
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] text-[var(--muted)]">
-                      Switch celo:usdt
-                    </span>
-                  </div>
-
-                  <p className="mt-4 text-xs text-[var(--muted)]">Paid by bank transfer</p>
-                  <p className="tnum mt-0.5 font-display text-3xl font-extrabold tracking-tight text-[var(--ink)]">
-                    ₦25,000<span className="text-xl text-[var(--muted)]">.00</span>
-                  </p>
-
-                  <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[var(--brand)]">
-                      <span className="h-2 w-2 rounded-full bg-[var(--brand)]" />
-                      Settled as USD₮ on Celo
-                    </span>
-                    <span className="font-mono text-[11px] text-[var(--muted)]">ERC-8021</span>
-                  </div>
-                </div>
-
-                {/* Bottom-Right Emerald Pill */}
-                <div className="absolute bottom-0 right-2 z-20 inline-flex items-center gap-2 rounded-2xl bg-[var(--brand)] px-4 py-2.5 text-xs font-semibold text-white shadow-lg">
-                  <span className="h-2 w-2 rounded-full bg-[var(--mint)]" />
-                  Shops, Suppliers, Agents. One till.
-                </div>
+              {/* Right Live-Animated Orbital Card Constellation */}
+              <div className="lg:col-span-6">
+                <HeroConstellation />
               </div>
             </div>
           </div>
-        </section>
 
-        {/* CONTINUOUS FEATURE TICKER MARQUEE */}
-        <section className="border-y border-[var(--border)] bg-white py-4">
-          <div className="tillfx-marquee">
-            <div className="tillfx-marquee-track">
-              {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
-                <div
-                  key={`${item.label}-${idx}`}
-                  className="inline-flex items-center gap-2.5 whitespace-nowrap text-[13px] font-medium text-[var(--ink)]/85"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
-                  <span>{item.label}</span>
-                  {item.badge && (
-                    <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 font-mono text-[9px] font-bold text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Bottom-Anchored Feature Carousel with Rounded Icon Chips + Pause Control */}
+          <HeroFeatureMarquee />
         </section>
 
         {/* 01 / YOUR BUSINESS. MORE POSSIBILITIES. (Pastel Mint + Warm Sand Bento) */}

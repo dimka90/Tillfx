@@ -6,7 +6,10 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowRight,
+  ChevronRight,
   Loader2,
+  Mail,
+  ShieldCheck,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -23,13 +26,8 @@ export function LoginClient() {
   const nextPath = searchParams.get('next') || '/dashboard';
   const { merchant, privyEnabled, openAuthModal, refreshMerchant } = useTillFXAuth();
 
-  const [mode, setMode] = useState<'login' | 'register'>(
-    searchParams.get('mode') === 'register' ? 'register' : 'login',
-  );
-  const [businessName, setBusinessName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'form' | 'wallet' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'email' | 'wallet' | 'demo' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,20 +39,15 @@ export function LoginClient() {
   async function handleEmailSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setBusy('form');
+    setBusy('email');
     try {
-      const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const payload =
-        mode === 'register'
-          ? { businessName: businessName.trim() || email.split('@')[0], email, password }
-          : { email, password };
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/auth/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Authentication failed');
+      if (!res.ok) throw new Error(data.error ?? 'Could not sign in with email');
       await refreshMerchant();
       router.push(nextPath);
       router.refresh();
@@ -69,7 +62,7 @@ export function LoginClient() {
     setError(null);
     const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
     if (!eth) {
-      setError('No browser wallet found (MetaMask / MiniPay). Sign in with email above instead.');
+      setError('No browser wallet detected (MetaMask / MiniPay). Enter your email above to continue instantly.');
       return;
     }
     setBusy('wallet');
@@ -133,12 +126,15 @@ export function LoginClient() {
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 pb-16">
-        <div className="w-full max-w-[400px] rounded-[28px] border border-[var(--border)] bg-white p-8 shadow-[0_20px_60px_rgba(17,21,20,0.06)]">
-          <div className="text-center">
-            <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-[var(--ink)]">
+        <div className="w-full max-w-[392px] rounded-[28px] border border-[var(--border)] bg-white p-7 shadow-[0_24px_64px_rgba(17,21,20,0.08)] sm:p-8">
+          <div className="flex flex-col items-center text-center">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--brand)] font-display text-lg font-extrabold text-white shadow-sm">
+              TF
+            </div>
+            <h1 className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Welcome to TillFX
             </h1>
-            <p className="mt-1.5 text-xs text-[var(--muted)]">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               Log in or create an account. Nothing to install.
             </p>
           </div>
@@ -155,7 +151,7 @@ export function LoginClient() {
               <button
                 type="button"
                 onClick={() => openAuthModal(nextPath)}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--ink)] py-3.5 text-sm font-semibold text-white hover:bg-[var(--brand)]"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--ink)] py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand)]"
               >
                 Continue with Google, Email, or Wallet <ArrowRight className="h-4 w-4" />
               </button>
@@ -163,25 +159,30 @@ export function LoginClient() {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleDemoAccess()}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[var(--panel)] py-3 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]"
+                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--panel)] py-2.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+                {busy === 'demo' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+                )}
                 1-Click Judge Demo (Lagos Craft Roasters)
               </button>
             </div>
           ) : (
-            <div className="mt-6 space-y-3">
+            <div className="mt-6 space-y-2.5">
+              {/* Continue with Google */}
               <button
                 type="button"
                 onClick={() =>
                   setError(
-                    'Add NEXT_PUBLIC_PRIVY_APP_ID in .env (free at dashboard.privy.io) to enable Google social login & embedded Celo wallets.',
+                    'Google 1-click sign-in activates once NEXT_PUBLIC_PRIVY_APP_ID is added to .env. Use passwordless email or wallet below right now.',
                   )
                 }
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--panel)]"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--panel)]"
               >
-                <span className="inline-flex items-center gap-2.5">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <span className="inline-flex items-center gap-3">
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
                       fill="#4285F4"
                       d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
@@ -199,97 +200,79 @@ export function LoginClient() {
                       d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.09C6.23 6.86 8.88 4.75 12 4.75z"
                     />
                   </svg>
-                  Continue with Google
+                  Google
                 </span>
-                <span className="rounded bg-[var(--panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-                  Privy
-                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
               </button>
 
-              <form onSubmit={handleEmailSubmit} className="space-y-2.5">
-                {mode === 'register' && (
-                  <input
-                    required
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="Business name (e.g. Lagos Craft Roasters)"
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                  />
-                )}
+              {/* Single-row passwordless email input */}
+              <form
+                onSubmit={handleEmailSubmit}
+                className="flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/15"
+              >
+                <Mail className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                 <input
                   required
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                />
-                <input
-                  required
-                  type="password"
-                  minLength={mode === 'register' ? 6 : 1}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                  className="min-w-0 flex-1 bg-transparent py-1 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/70 outline-none"
                 />
                 <button
                   type="submit"
                   disabled={busy !== null}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--ink)] py-3 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
+                  className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--brand)] transition-colors hover:bg-[var(--brand-soft)] disabled:opacity-50"
                 >
-                  {busy === 'form' ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                  {busy === 'email' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <>
-                      {mode === 'register' ? 'Create account' : 'Continue'}
-                      <ArrowRight className="h-4 w-4" />
-                    </>
+                    'Submit'
                   )}
                 </button>
               </form>
 
+              {/* Continue with a wallet */}
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleWalletAuth()}
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--panel)] disabled:opacity-50"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--panel)] disabled:opacity-50"
               >
-                <span className="inline-flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-3">
                   <Wallet className="h-4 w-4 text-[var(--brand)]" />
                   Continue with a wallet
                 </span>
                 {busy === 'wallet' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand)]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" />
                 ) : (
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--muted)]" />
+                  <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
                 )}
               </button>
 
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void handleDemoAccess()}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[var(--panel)] py-2.5 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
-                1-Click Judge Demo (Lagos Craft Roasters)
-              </button>
-
-              <div className="pt-2 text-center text-xs text-[var(--muted)]">
+              <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setMode((m) => (m === 'register' ? 'login' : 'register'));
-                    setError(null);
-                  }}
-                  className="cursor-pointer font-semibold text-[var(--brand)] hover:underline"
+                  disabled={busy !== null}
+                  onClick={() => void handleDemoAccess()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--panel)] py-2.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] disabled:opacity-50"
                 >
-                  {mode === 'register' ? 'Already have an account? Sign in' : 'New here? Create account'}
+                  {busy === 'demo' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+                  )}
+                  1-Click Judge Demo (Lagos Craft Roasters)
                 </button>
               </div>
             </div>
           )}
+
+          <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[var(--muted)]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--brand)]" />
+            <span>Passwordless · Set up your business after signing in</span>
+          </div>
         </div>
       </main>
     </div>

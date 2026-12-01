@@ -121,8 +121,8 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Forms
-  const [shopName, setShopName] = useState(merchant.businessName || '');
+  // Forms — leave shopName blank when user hasn't set up a business yet
+  const [shopName, setShopName] = useState('');
   const [shopPayout, setShopPayout] = useState(merchant.walletAddress || '');
   const [settlementCurrency, setSettlementCurrency] = useState<'USDT' | 'CNGN'>('USDT');
 
@@ -446,6 +446,46 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
       {/* TAB 1: OVERVIEW */}
       {tab === 'overview' && (
         <div className="mt-6 space-y-6">
+          {!loading && shops.length === 0 && (
+            <div className="rounded-[24px] border border-[#cde6db] bg-[var(--mint-panel)] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--brand)]">
+                    Welcome inside TillFX
+                  </p>
+                  <h2 className="mt-1 font-display text-xl font-bold text-[var(--ink)]">
+                    You&apos;re in — what would you like to do first?
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    Set up a business shop whenever you&apos;re ready, or jump straight into QR sales and Naira bank transfers.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTab('shops')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--brand)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Name &amp; create my shop
+                  </button>
+                  <Link
+                    href="/till"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-2xs hover:text-[var(--brand)]"
+                  >
+                    <QrCode className="h-3.5 w-3.5 text-[var(--brand)]" /> Try QR Till
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setTab('cashout')}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-2xs hover:text-[var(--brand)]"
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-[var(--brand)]" /> Naira Bank Cash-Out
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-5 lg:grid-cols-12">
             {/* Hero Deep Forest Treasury Card */}
             <div className="rounded-[28px] bg-[var(--forest)] p-7 text-white lg:col-span-7">

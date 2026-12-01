@@ -127,6 +127,41 @@ export function registerMerchant(
   }, filePath);
 }
 
+export function deriveDisplayNameFromEmail(email: string): string {
+  const local = email.trim().split('@')[0] || 'TillFX User';
+  const words = local
+    .replace(/[._+-]+/g, ' ')
+    .replace(/\d+$/g, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'TillFX Workspace';
+  return words
+    .slice(0, 3)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
+export function findOrCreatePasswordlessMerchant(
+  email: string,
+  filePath?: string,
+): { merchant: MerchantRecord; isNew: boolean } {
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = findMerchantByEmail(normalizedEmail, filePath);
+  if (existing) {
+    return { merchant: existing, isNew: false };
+  }
+  const created = registerMerchant(
+    {
+      email: normalizedEmail,
+      businessName: deriveDisplayNameFromEmail(normalizedEmail),
+      walletAddress: null,
+    },
+    filePath,
+  );
+  return { merchant: created, isNew: true };
+}
+
 export async function setMerchantSessionCookie(merchantId: string): Promise<void> {
   const token = signSessionToken(merchantId);
   const store = await cookies();

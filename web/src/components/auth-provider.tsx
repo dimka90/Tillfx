@@ -15,13 +15,14 @@ import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
 import { celo } from 'viem/chains';
 import {
   AlertTriangle,
-  ArrowRight,
+  ChevronRight,
   Loader2,
+  Mail,
+  ShieldCheck,
   Sparkles,
   Wallet,
   X,
 } from 'lucide-react';
-import { BrandLogo } from '@/components/brand-logo';
 
 export interface MerchantSession {
   id: string;
@@ -171,8 +172,9 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
 }
 
 /**
- * Clean centered modal fallback when NEXT_PUBLIC_PRIVY_APP_ID is not yet set in .env.
- * Mirrors the exact centered overlay UX (Email + Celo Wallet + Judge Preview).
+ * Clean centered passwordless modal used when NEXT_PUBLIC_PRIVY_APP_ID is not yet set in .env.
+ * Mirrors the exact zero-friction UX: Google, single-field email, or Celo wallet — no passwords,
+ * no business-name questionnaire upfront.
  */
 function LocalModalAuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -181,11 +183,8 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [redirectTo, setRedirectTo] = useState('/dashboard');
 
-  const [mode, setMode] = useState<'login' | 'register'>('register');
-  const [businessName, setBusinessName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'form' | 'wallet' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'email' | 'wallet' | 'demo' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refreshMerchant = useCallback(async () => {
@@ -203,6 +202,15 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshMerchant();
   }, [refreshMerchant]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
   const openAuthModal = useCallback(
     (target = '/dashboard') => {
@@ -234,24 +242,15 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
   async function handleEmailSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setBusy('form');
+    setBusy('email');
     try {
-      const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const payload =
-        mode === 'register'
-          ? {
-              businessName: businessName.trim() || email.split('@')[0] || 'My Shop',
-              email,
-              password,
-            }
-          : { email, password };
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/auth/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Authentication failed');
+      if (!res.ok) throw new Error(data.error ?? 'Could not sign in with email');
       await finishAuth(data.merchant);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
@@ -264,7 +263,7 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
     if (!eth) {
-      setError('No browser wallet found (MetaMask / MiniPay). Continue with email above instead.');
+      setError('No browser wallet detected (MetaMask / MiniPay). Enter your email above to continue instantly.');
       return;
     }
     setBusy('wallet');
@@ -331,19 +330,29 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
-          <div className="relative w-full max-w-[390px] rounded-[28px] border border-[var(--border)] bg-white p-7 shadow-2xl">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tillfx-auth-title"
+            className="relative w-full max-w-[388px] rounded-[28px] border border-[var(--border)] bg-white p-7 shadow-[0_28px_80px_rgba(17,21,20,0.22)]"
+          >
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Close sign in"
-              className="absolute right-5 top-5 grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--ink)]"
+              className="absolute right-5 top-5 grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--panel)] hover:text-[var(--ink)]"
             >
               <X className="h-4 w-4" />
             </button>
 
             <div className="flex flex-col items-center text-center">
-              <BrandLogo href="#" />
-              <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--brand)] font-display text-lg font-extrabold text-white shadow-sm">
+                TF
+              </div>
+              <h2
+                id="tillfx-auth-title"
+                className="mt-4 font-display text-[22px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+              >
                 Welcome to TillFX
               </h2>
               <p className="mt-1 text-xs text-[var(--muted)]">
@@ -358,19 +367,19 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
               </div>
             )}
 
-            <div className="mt-5 space-y-2.5">
-              {/* Privy Google social login slot — activates automatically once NEXT_PUBLIC_PRIVY_APP_ID is set */}
+            <div className="mt-6 space-y-2.5">
+              {/* Continue with Google (activates seamlessly once NEXT_PUBLIC_PRIVY_APP_ID is configured) */}
               <button
                 type="button"
                 onClick={() =>
                   setError(
-                    'Add NEXT_PUBLIC_PRIVY_APP_ID to .env (free at dashboard.privy.io) to enable 1-click Google social login & embedded wallets.',
+                    'Google 1-click sign-in activates once NEXT_PUBLIC_PRIVY_APP_ID is added to .env. Enter your email or wallet below right now.',
                   )
                 }
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--panel)]"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--panel)]"
               >
-                <span className="inline-flex items-center gap-2.5">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <span className="inline-flex items-center gap-3">
+                  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
                       fill="#4285F4"
                       d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
@@ -388,102 +397,77 @@ function LocalModalAuthProvider({ children }: { children: ReactNode }) {
                       d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.09C6.23 6.86 8.88 4.75 12 4.75z"
                     />
                   </svg>
-                  Continue with Google
+                  Google
                 </span>
-                <span className="rounded-md bg-[var(--panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-                  Privy
-                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
               </button>
 
-              <form onSubmit={handleEmailSubmit} className="space-y-2.5 pt-1">
-                {mode === 'register' && (
-                  <input
-                    required
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="Business name (e.g. Lagos Craft Roasters)"
-                    className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                  />
-                )}
+              {/* Single-row passwordless email entry (no password, no business name) */}
+              <form
+                onSubmit={handleEmailSubmit}
+                className="flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/15"
+              >
+                <Mail className="h-4 w-4 shrink-0 text-[var(--muted)]" />
                 <input
                   required
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
-                  className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                  className="min-w-0 flex-1 bg-transparent py-1 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/70 outline-none"
                 />
-                <div className="flex gap-2">
-                  <input
-                    required
-                    type="password"
-                    minLength={mode === 'register' ? 6 : 1}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password (min 6 chars)"
-                    className="flex-1 rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={busy !== null}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
-                  >
-                    {busy === 'form' ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <>
-                        {mode === 'register' ? 'Join' : 'Log in'}
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </>
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={busy !== null}
+                  className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--brand)] transition-colors hover:bg-[var(--brand-soft)] disabled:opacity-50"
+                >
+                  {busy === 'email' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    'Submit'
+                  )}
+                </button>
               </form>
 
+              {/* Continue with a wallet */}
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleWalletLogin()}
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--panel)] disabled:opacity-50"
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--border-strong)] bg-white px-4 py-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--panel)] disabled:opacity-50"
               >
-                <span className="inline-flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-3">
                   <Wallet className="h-4 w-4 text-[var(--brand)]" />
                   Continue with a wallet
                 </span>
                 {busy === 'wallet' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand)]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--brand)]" />
                 ) : (
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--muted)]" />
+                  <ChevronRight className="h-4 w-4 text-[var(--muted)]" />
                 )}
               </button>
 
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void handleDemoLogin()}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--panel)] px-4 py-2.5 text-xs font-semibold text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] disabled:opacity-50"
-              >
-                {busy === 'demo' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
-                )}
-                1-Click Judge Demo (Lagos Craft Roasters)
-              </button>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void handleDemoLogin()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--panel)] px-4 py-2.5 text-xs font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] disabled:opacity-50"
+                >
+                  {busy === 'demo' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+                  )}
+                  1-Click Judge Demo (Lagos Craft Roasters)
+                </button>
+              </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-4 text-[11px] text-[var(--muted)]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode((m) => (m === 'register' ? 'login' : 'register'));
-                  setError(null);
-                }}
-                className="cursor-pointer font-semibold text-[var(--brand)] hover:underline"
-              >
-                {mode === 'register' ? 'Already registered? Sign in' : 'New here? Create account'}
-              </button>
-              <span className="font-mono">Privy-ready</span>
+            <div className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[var(--muted)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--brand)]" />
+              <span>Passwordless · Privy-ready</span>
             </div>
           </div>
         </div>
