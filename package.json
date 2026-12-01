@@ -12,6 +12,10 @@
     "typecheck": "pnpm --filter tillfx-web typecheck",
     "test": "pnpm --filter tillfx-web test",
     "test:contracts": "cd contracts && forge test -vv",
-    "build:contracts": "cd contracts && forge build"
+    "build:contracts": "cd contracts && forge build",
+    "fx:check": "pnpm --filter tillfx-web exec tsx ../scripts/check-live-fx.ts",
+    "deploy:registry": "node --env-file=.env --import tsx/esm scripts/deploy-registry.ts",
+    "register:8004": "node --env-file=.env --import tsx/esm scripts/register-erc8004.ts",
+    "init:altana": "node --env-file=.env --import tsx/esm scripts/init-altana-wallet.ts"
   }
 }
