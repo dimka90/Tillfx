@@ -186,11 +186,11 @@ export function SwitchCashoutPanel() {
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-12">
-      {/* LEFT 7 COLS — Wise / Paystack-Style Transfer Builder */}
+    <div className="space-y-5">
+      {/* PRIMARY TRANSFER CARD (matches single-column minimalist dashboard stack) */}
       <form
         onSubmit={handleInitiate}
-        className="space-y-6 rounded-[24px] border border-[var(--border)] bg-white p-6 shadow-[0_6px_24px_rgba(17,21,20,0.03)] sm:p-8 xl:col-span-7"
+        className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -423,8 +423,8 @@ export function SwitchCashoutPanel() {
         </div>
       </form>
 
-      {/* RIGHT 5 COLS — Live Payout Summary Receipt / Deposit Slip */}
-      <div className="flex flex-col justify-between rounded-[24px] border border-[var(--border)] bg-white p-6 shadow-[0_6px_24px_rgba(17,21,20,0.03)] sm:p-7 xl:col-span-5">
+      {/* LIVE PAYOUT SUMMARY RECEIPT / DEPOSIT SLIP */}
+      <div className="rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
         {offramp ? (
           <div className="space-y-5">
             <div className="flex items-center justify-between">
