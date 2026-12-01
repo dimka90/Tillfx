@@ -60,9 +60,9 @@ body {
 
 .tillfx-marquee-track {
   display: flex;
-  gap: 38px;
+  gap: 48px;
   width: max-content;
-  animation: tillfx-marquee-scroll 38s linear infinite;
+  animation: tillfx-marquee-scroll 42s linear infinite;
 }
 
 .tillfx-marquee:hover .tillfx-marquee-track {

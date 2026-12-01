@@ -8,36 +8,36 @@ export function BrandLogo({
   href?: string;
 }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2.5 group">
+    <Link href={href} className="group inline-flex items-center gap-2.5">
       <svg
-        width="32"
-        height="32"
-        viewBox="0 0 32 32"
+        width="36"
+        height="36"
+        viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="shrink-0 transition-transform duration-200 group-hover:scale-[1.03]"
         aria-hidden="true"
       >
         <rect
-          width="32"
-          height="32"
-          rx="9"
-          fill={dark ? '#35d07f' : '#03201a'}
+          width="36"
+          height="36"
+          rx="10"
+          fill={dark ? '#35d07f' : '#111514'}
         />
         <path
-          d="M8.5 11.5H23.5M16 11.5V22.5M12 16.5H20.5"
-          stroke={dark ? '#03201a' : '#35d07f'}
-          strokeWidth="2.6"
+          d="M9.5 12.5H26.5M18 12.5V25.5M13.5 18.5H23"
+          stroke={dark ? '#03201a' : '#ffffff'}
+          strokeWidth="2.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
       <span
-        className={`font-display text-[21px] font-bold tracking-[-0.03em] ${
+        className={`font-display text-[24px] font-bold leading-none tracking-[-0.04em] ${
           dark ? 'text-white' : 'text-[var(--ink)]'
         }`}
       >
-        TillFX
+        TillFX<span className="text-[var(--brand)]">.</span>
       </span>
     </Link>
   );

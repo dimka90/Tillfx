@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import {
+  ArrowDown,
   ArrowRight,
   Bot,
   Building2,
@@ -59,39 +60,48 @@ export default function HomePage() {
 
       <main>
         {/* FIRST VIEWPORT FOLD — Airy Hero + Live Animated Constellation + Bottom-Anchored Icon Carousel */}
-        <section className="flex min-h-[calc(100svh-68px)] flex-col justify-between">
-          <div className="mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-10 sm:px-6 lg:py-12">
-            <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-8">
+        <section className="flex min-h-[calc(100svh-76px)] flex-col justify-between">
+          <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-center px-5 py-8 sm:px-8 lg:px-10 lg:py-6">
+            <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-10">
               {/* Left Copy */}
-              <div className="lg:col-span-6">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+              <div className="lg:col-span-5 xl:col-span-5">
+                <p className="inline-flex items-center gap-3 font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span className="h-px w-6 bg-[var(--muted)]/55" aria-hidden="true" />
                   Payments for shops, suppliers &amp; AI agents
                 </p>
 
-                <h1 className="mt-4 font-display text-[48px] font-extrabold leading-[1.03] tracking-[-0.04em] text-[var(--ink)] sm:text-[66px]">
-                  Naira and USD₮, both ways.
+                <h1 className="mt-5 font-display text-[54px] font-bold leading-[0.98] tracking-[-0.04em] text-[var(--ink)] sm:text-[68px] lg:text-[78px]">
+                  Naira and
+                  <br />
+                  stablecoins,
+                  <br />
+                  <span className="relative inline-block">
+                    <span className="relative z-10">both ways.</span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 left-0 right-0 z-0 h-3 -rotate-[0.7deg] rounded-full bg-[#bce8d8]/85 sm:h-3.5"
+                    />
+                  </span>
                 </h1>
 
-                <p className="mt-6 max-w-md text-[16px] leading-[1.6] text-[var(--muted)]">
-                  Accept Nigerian bank transfers, Celo <strong className="text-[var(--ink)]">cNGN</strong>{' '}
-                  &amp; <strong className="text-[var(--ink)]">USD₮</strong>, and AI agent{' '}
-                  <strong className="text-[var(--ink)]">x402</strong> checkouts. Hold USD₮ in a
-                  non-custodial Altana wallet and pay verified suppliers safely.
+                <p className="mt-8 max-w-[475px] text-[18px] leading-[1.65] text-[var(--muted)] sm:text-[19px]">
+                  Accept Nigerian bank transfers. Collect cNGN &amp; USDT on Celo. Hold funds in
+                  your Altana treasury and let AI agents pay verified bills safely.
                 </p>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
+                <div className="mt-9 flex flex-wrap items-center gap-6">
                   <StartTillFXButton label="Start with TillFX" variant="emerald" />
                   <a
                     href="#business"
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
+                    className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
                   >
-                    See how it works <ArrowRight className="h-4 w-4" />
+                    See how it works <ArrowDown className="h-4 w-4" />
                   </a>
                 </div>
               </div>
 
               {/* Right Live-Animated Orbital Card Constellation */}
-              <div className="lg:col-span-6">
+              <div className="lg:col-span-7 xl:col-span-7">
                 <HeroConstellation />
               </div>
             </div>
@@ -102,16 +112,16 @@ export default function HomePage() {
         </section>
 
         {/* 01 / YOUR BUSINESS. MORE POSSIBILITIES. (Pastel Mint + Warm Sand Bento) */}
-        <section id="business" className="mx-auto max-w-6xl px-5 py-20 sm:px-6">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+        <section id="business" className="mx-auto max-w-[1280px] px-5 py-24 sm:px-8 lg:px-10">
+          <p className="font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
             01 / Made for real commerce
           </p>
-          <h2 className="mt-3 font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[var(--ink)] sm:text-[46px]">
+          <h2 className="mt-3 font-display text-4xl font-bold leading-[1.06] tracking-[-0.035em] text-[var(--ink)] sm:text-[52px]">
             Your till. More possibilities.
             <span className="block text-[var(--brand)]">For shops, suppliers &amp; agents.</span>
           </h2>
-          <p className="mt-4 max-w-lg text-sm leading-relaxed text-[var(--muted)]">
-            Collect Naira or stablecoins. Protect your treasury in USD₮. Let your AI agent settle
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--muted)]">
+            Collect Naira or stablecoins. Protect your treasury in USDT. Let your AI agent settle
             verified supplier bills without ever trusting raw invoice text.
           </p>
 
@@ -287,18 +297,18 @@ export default function HomePage() {
         </section>
 
         {/* 02 / OPEN FOR BUSINESS — Warm Sand Full-Width Spotlight */}
-        <section className="mx-auto max-w-6xl px-5 py-6 sm:px-6">
-          <div className="grid items-center gap-10 rounded-[32px] bg-[var(--sand-panel)] p-7 sm:p-12 lg:grid-cols-12">
+        <section className="mx-auto max-w-[1280px] px-5 py-6 sm:px-8 lg:px-10">
+          <div className="grid items-center gap-10 rounded-[32px] bg-[var(--sand-panel)] p-8 sm:p-12 lg:grid-cols-12">
             <div className="lg:col-span-6">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
                 02 / Open for Business
               </p>
-              <h2 className="mt-3 font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[var(--ink)] sm:text-5xl">
+              <h2 className="mt-3 font-display text-4xl font-bold leading-[1.06] tracking-[-0.035em] text-[var(--ink)] sm:text-[52px]">
                 A payment link.
                 <br />
                 An open door.
               </h2>
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-[var(--muted)]">
+              <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-[var(--muted)]">
                 From your first counter customer to an online storefront or AI buyer. Generate a
                 hosted link, ring up a QR till, or drop 2 lines of <code className="font-mono text-[var(--ink)]">checkout.js</code>.
               </p>
@@ -378,20 +388,20 @@ export default function HomePage() {
         </section>
 
         {/* 03 / BUILT FOR THE AGENT ECONOMY — Developer Terminal Spotlight */}
-        <section id="agents" className="mx-auto max-w-6xl px-5 py-20 sm:px-6">
+        <section id="agents" className="mx-auto max-w-[1280px] px-5 py-24 sm:px-8 lg:px-10">
           <div className="grid items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
                 03 / Built for the Agent Economy
               </p>
-              <h2 className="mt-3 font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[var(--ink)] sm:text-5xl">
+              <h2 className="mt-3 font-display text-4xl font-bold leading-[1.06] tracking-[-0.035em] text-[var(--ink)] sm:text-[52px]">
                 Build the agent.
                 <br />
                 Connect the payment.
               </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[var(--muted)]">
+              <p className="mt-4 text-[15.5px] leading-relaxed text-[var(--muted)]">
                 Autonomous AI buyers pay any TillFX order over HTTP 402, while your own supplier
-                bill-pay agent converts USD₮ → cNGN on Textile FX inside strict Altana guardrails.
+                bill-pay agent converts USDT → cNGN on Textile FX inside strict Altana guardrails.
               </p>
 
               <div className="mt-6 flex flex-wrap gap-2 font-mono text-[11px] font-semibold">
@@ -437,13 +447,13 @@ export default function HomePage() {
         </section>
 
         {/* 04 / REAL PAYMENTS, OPEN RECORDS — Live Proof Cards */}
-        <section className="mx-auto max-w-6xl px-5 py-10 sm:px-6">
+        <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
                 04 / Real Mainnet, Open Records
               </p>
-              <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.035em] text-[var(--ink)] sm:text-[44px]">
                 Don&apos;t take our word.
                 <br />
                 Follow the receipt.
@@ -535,16 +545,16 @@ export default function HomePage() {
         </section>
 
         {/* FAQ */}
-        <section className="mx-auto max-w-6xl px-5 py-20 sm:px-6">
+        <section className="mx-auto max-w-[1280px] px-5 py-24 sm:px-8 lg:px-10">
           <div className="grid gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--muted)]">
                 A little more clarity
               </p>
-              <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-4xl">
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-[-0.035em] text-[var(--ink)] sm:text-[42px]">
                 A few things worth knowing.
               </h2>
-              <p className="mt-3 text-sm text-[var(--muted)]">
+              <p className="mt-3 text-[15px] text-[var(--muted)]">
                 Business money is personal. You should know exactly how every layer works.
               </p>
             </div>
@@ -552,36 +562,36 @@ export default function HomePage() {
             <div className="divide-y divide-[var(--border)] border-t border-[var(--border)] lg:col-span-8">
               {FAQS.map((item) => (
                 <details key={item.q} className="tillfx-faq group py-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-semibold text-[var(--ink)] group-hover:text-[var(--brand)]">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-[var(--ink)] group-hover:text-[var(--brand)]">
                     <span>{item.q}</span>
                     <Plus className="faq-plus h-5 w-5 shrink-0 text-[var(--muted)] transition-transform duration-200" />
                   </summary>
-                  <p className="mt-3 pr-8 text-sm leading-relaxed text-[var(--muted)]">{item.a}</p>
+                  <p className="mt-3 pr-8 text-[15px] leading-relaxed text-[var(--muted)]">{item.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SOFT MINT CLOSING BANNER (matching Video 1 closing warmth) */}
-        <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-6">
+        {/* SOFT MINT CLOSING BANNER */}
+        <section className="mx-auto max-w-[1280px] px-5 pb-24 sm:px-8 lg:px-10">
           <div className="relative overflow-hidden rounded-[32px] bg-[var(--mint-panel)] px-8 py-14 sm:px-14 sm:py-16">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 font-display text-[120px] font-extrabold tracking-tighter text-[var(--brand)]/10 lg:block"
+              className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 font-display text-[120px] font-bold tracking-tighter text-[var(--brand)]/10 lg:block"
             >
               ₦ ↔ $
             </div>
             <div className="relative flex flex-wrap items-center justify-between gap-8">
               <div className="max-w-lg">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--brand)]">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-widest text-[var(--brand)]">
                   Your money moves where business goes
                 </p>
-                <h2 className="mt-3 font-display text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink)] sm:text-5xl">
+                <h2 className="mt-3 font-display text-4xl font-bold tracking-[-0.035em] text-[var(--ink)] sm:text-[52px]">
                   Make business money <span className="text-[var(--brand)]">move.</span>
                 </h2>
-                <p className="mt-3 text-sm text-[var(--muted)]">
-                  Across Naira, cNGN, and USD₮. Across shops, suppliers, and AI agents.
+                <p className="mt-3 text-[15.5px] text-[var(--muted)]">
+                  Across Naira, cNGN, and USDT. Across shops, suppliers, and AI agents.
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -594,7 +604,7 @@ export default function HomePage() {
 
       {/* CLEAN FOOTER */}
       <footer className="border-t border-[var(--border)] bg-white py-10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 text-xs text-[var(--muted)] sm:px-6">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-6 px-5 text-[13px] text-[var(--muted)] sm:px-8 lg:px-10">
           <div className="flex flex-wrap items-center gap-3">
             <BrandLogo />
             <span>·</span>

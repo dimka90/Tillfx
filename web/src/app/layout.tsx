@@ -1,16 +1,16 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans } from 'next/font/google';
+import { DM_Sans, Inter, JetBrains_Mono } from 'next/font/google';
 import { TillFXAuthProvider } from '@/components/auth-provider';
 import './globals.css';
 
-const outfit = Outfit({
+const dmSans = DM_Sans({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
+  weight: ['500', '600', '700'],
   variable: '--font-display',
   display: 'swap',
 });
 
-const jakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
@@ -26,7 +26,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'TillFX — Naira and USD₮, both ways. Built on Celo.',
+    default: 'TillFX — Naira and stablecoins, both ways. Built on Celo.',
     template: '%s — TillFX',
   },
   description:
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${outfit.variable} ${jakarta.variable} ${mono.variable} scroll-smooth`}
+      className={`${dmSans.variable} ${inter.variable} ${mono.variable} scroll-smooth`}
     >
       <body className="min-h-screen bg-[var(--bg)] font-sans text-[var(--ink)] antialiased">
         <TillFXAuthProvider>{children}</TillFXAuthProvider>
