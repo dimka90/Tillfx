@@ -2,16 +2,19 @@
 
 :root {
   --bg: #ffffff;
-  --app-bg: #f6f8f7;
-  --panel: #f3f6f4;
+  --paper: #fafaf7;
+  --app-bg: #f6f7f5;
+  --panel: #f3f5f2;
+  --mint-panel: #eaf3ee;
+  --sand-panel: #f4eee4;
   --surface: #ffffff;
-  --border: #e3eae6;
-  --border-strong: #cdd8d2;
-  --ink: #141a18;
-  --muted: #5b6866;
+  --border: #e6eae7;
+  --border-strong: #d0d8d3;
+  --ink: #111514;
+  --muted: #5c6663;
   --brand: #12805f;
   --brand-hover: #0b5d44;
-  --brand-soft: #e8f5f0;
+  --brand-soft: #e6f4ee;
   --forest: #03201a;
   --forest-card: #0a2f27;
   --mint: #35d07f;
@@ -44,8 +47,58 @@ body {
 }
 
 ::selection {
-  background: rgba(18, 128, 95, 0.18);
+  background: rgba(18, 128, 95, 0.16);
   color: #03201a;
+}
+
+/* Smooth infinite feature ticker below the hero */
+.tillfx-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.tillfx-marquee-track {
+  display: flex;
+  gap: 28px;
+  width: max-content;
+  animation: tillfx-marquee-scroll 34s linear infinite;
+}
+
+.tillfx-marquee:hover .tillfx-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes tillfx-marquee-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tillfx-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.tillfx-float {
+  animation: tillfx-float 5.5s ease-in-out infinite;
+}
+
+.tillfx-float-delayed {
+  animation: tillfx-float 6.5s ease-in-out 1.4s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tillfx-marquee-track,
+  .tillfx-float,
+  .tillfx-float-delayed {
+    animation: none;
+  }
 }
 
 details.tillfx-faq summary::-webkit-details-marker {

@@ -12,6 +12,7 @@
   "dependencies": {
     "@altananetwork/sdk": "^1.2.0",
     "@celo/attribution-tags": "^0.7.0",
+    "@privy-io/react-auth": "^3.52.1",
     "@x402/core": "^2.32.0",
     "@x402/evm": "^2.32.0",
     "@x402/fetch": "^2.32.0",

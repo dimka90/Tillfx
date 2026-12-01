@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Outfit, Plus_Jakarta_Sans } from 'next/font/google';
+import { TillFXAuthProvider } from '@/components/auth-provider';
 import './globals.css';
 
 const outfit = Outfit({
@@ -25,7 +26,7 @@ const mono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'TillFX — Accept Naira. Hold USD₮. Pay Suppliers Safely.',
+    default: 'TillFX — Naira and USD₮, both ways. Built on Celo.',
     template: '%s — TillFX',
   },
   description:
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#ffffff',
+  themeColor: '#fafaf7',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -43,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${outfit.variable} ${jakarta.variable} ${mono.variable} scroll-smooth`}
     >
       <body className="min-h-screen bg-[var(--bg)] font-sans text-[var(--ink)] antialiased">
-        {children}
+        <TillFXAuthProvider>{children}</TillFXAuthProvider>
       </body>
     </html>
   );
