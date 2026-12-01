@@ -92,7 +92,9 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
   const { ready, authenticated, user, logout: privyLogout } = usePrivy();
   const [merchant, setMerchant] = useState<MerchantSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
   const redirectTargetRef = useRef<string | null>(null);
+  const pendingOpenRef = useRef(false);
   const syncedKeyRef = useRef<string | null>(null);
   const redirectingRef = useRef(false);
 
@@ -134,6 +136,10 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       if (syncedKeyRef.current === syncKey && !willRedirect) return;
       syncedKeyRef.current = syncKey;
 
+      if (willRedirect) {
+        setStatusToast('Opening your TillFX dashboard…');
+      }
+
       const email = privyUser.google?.email ?? privyUser.email?.address ?? null;
       const res = await fetch('/api/auth/privy', {
         method: 'POST',
@@ -147,6 +153,7 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       });
       if (!res.ok) {
         syncedKeyRef.current = null;
+        setStatusToast(null);
         return;
       }
 
@@ -167,9 +174,28 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
 
   const { login } = useLogin({
     onComplete: ({ user: completedUser }) => {
+      setStatusToast('Signing you in…');
       void syncPrivyUser(completedUser, true);
     },
+    onError: (err) => {
+      setStatusToast(null);
+      if (err !== 'exited_auth_flow') {
+        console.warn('[TillFX Privy login]', err);
+      }
+    },
   });
+
+  // If user clicked Sign in while Privy SDK was still loading on a slow network, open automatically once ready
+  useEffect(() => {
+    if (!ready || !pendingOpenRef.current) return;
+    pendingOpenRef.current = false;
+    setStatusToast(null);
+    if (authenticated && user) {
+      void syncPrivyUser(user, true);
+    } else {
+      login();
+    }
+  }, [ready, authenticated, user, login, syncPrivyUser]);
 
   useEffect(() => {
     if (!ready || loading || !authenticated || !user) return;
@@ -199,18 +225,25 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       }
       redirectTargetRef.current = redirectTo;
       savePendingRedirect(redirectTo);
+      if (!ready) {
+        pendingOpenRef.current = true;
+        setStatusToast('Connecting to Privy…');
+        return;
+      }
       if (authenticated && user) {
         void syncPrivyUser(user, true);
         return;
       }
       login();
     },
-    [authenticated, login, merchant, router, syncPrivyUser, user],
+    [authenticated, login, merchant, ready, router, syncPrivyUser, user],
   );
 
   const logout = useCallback(async () => {
     syncedKeyRef.current = null;
     redirectingRef.current = false;
+    pendingOpenRef.current = false;
+    setStatusToast(null);
     clearPendingRedirect();
     await fetch('/api/auth/logout', { method: 'POST' });
     if (authenticated) {
@@ -232,6 +265,14 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {statusToast && (
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--ink)] px-5 py-2.5 text-xs font-semibold text-white shadow-xl">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--mint)]" />
+            {statusToast}
+          </span>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 }
@@ -551,7 +592,6 @@ export function TillFXAuthProvider({ children }: { children: ReactNode }) {
         config={{
           loginMethodsAndOrder: {
             primary: ['google', 'email', 'detected_ethereum_wallets', 'metamask'],
-            overflow: ['wallet_connect', 'coinbase_wallet', 'rainbow'],
           },
           defaultChain: celo,
           supportedChains: [celo],
