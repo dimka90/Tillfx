@@ -18,6 +18,7 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
+import { SwitchCashoutPanel } from '@/components/switch-cashout-panel';
 
 interface Shop {
   id: string;
@@ -799,6 +800,9 @@ export function DashboardClient() {
           <p className="mt-3 text-sm text-[var(--muted)]">Register a shop above first.</p>
         )}
       </section>
+
+      {/* Direct Nigerian Bank Cash-Out (Switch celo:usdt) */}
+      <SwitchCashoutPanel />
     </div>
   );
 }

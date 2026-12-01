@@ -6,7 +6,9 @@ import { ShieldCheck } from 'lucide-react';
 
 const LINKS = [
   { href: '/', label: 'Overview' },
-  { href: '/dashboard', label: 'Merchant Dashboard' },
+  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/till', label: 'QR Till' },
+  { href: '/demo-shop', label: 'Demo Shop' },
   { href: '/proof', label: 'On-Chain Proof' },
 ];
 

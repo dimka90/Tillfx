@@ -30,6 +30,18 @@ export default function HomePage() {
               Open Merchant Dashboard →
             </Link>
             <Link
+              href="/demo-shop"
+              className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-5 py-2.5 text-sm font-semibold text-[var(--accent)] hover:opacity-90"
+            >
+              Try Demo Shop (checkout.js)
+            </Link>
+            <Link
+              href="/till"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-white hover:border-[var(--accent)]"
+            >
+              Open QR Till
+            </Link>
+            <Link
               href="/proof"
               className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-semibold text-white hover:border-[var(--accent)]"
             >
