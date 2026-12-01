@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAddress, type Address } from 'viem';
 import { z } from 'zod';
+import { getCurrentMerchant } from '@/lib/auth';
 import { idHash } from '@/lib/celo';
 import { getAgentAddress, registerShopOnChain } from '@/lib/registry-client';
 import { createShopRecord, readStore, recordProof, slugify, toPublicSession } from '@/lib/store';
@@ -63,7 +64,9 @@ export async function POST(request: NextRequest) {
       err instanceof Error ? err.message : 'On-chain TillFXRegistry registration skipped';
   }
 
+  const merchant = await getCurrentMerchant();
   const shop = createShopRecord({
+    merchantId: merchant?.id ?? null,
     name: parsed.data.name,
     ownerAddress: agentWallet,
     payoutAddress,

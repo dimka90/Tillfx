@@ -5,8 +5,18 @@ import type { SerializedSession } from '@altananetwork/sdk';
 import type { Address, Hex } from 'viem';
 import { idHash } from './celo';
 
+export interface MerchantRecord {
+  id: string;
+  email: string;
+  businessName: string;
+  passwordHash: string | null;
+  walletAddress: Address | null;
+  createdAt: string;
+}
+
 export interface ShopRecord {
   id: string;
+  merchantId?: string | null;
   slug: string;
   shopIdHash: Hex;
   name: string;
@@ -122,6 +132,7 @@ export interface ProofRecord {
 }
 
 export interface TillFXDatabase {
+  merchants: MerchantRecord[];
   shops: ShopRecord[];
   suppliers: SupplierRecord[];
   sessions: AltanaSessionRecord[];
@@ -131,6 +142,7 @@ export interface TillFXDatabase {
 }
 
 const EMPTY_DB: TillFXDatabase = {
+  merchants: [],
   shops: [],
   suppliers: [],
   sessions: [],
@@ -151,6 +163,7 @@ export function readStore(filePath?: string): TillFXDatabase {
     const raw = readFileSync(/*turbopackIgnore: true*/ path, 'utf8');
     const parsed = JSON.parse(raw) as Partial<TillFXDatabase>;
     return {
+      merchants: parsed.merchants ?? [],
       shops: parsed.shops ?? [],
       suppliers: parsed.suppliers ?? [],
       sessions: parsed.sessions ?? [],
@@ -191,6 +204,7 @@ export function slugify(text: string): string {
 
 export function createShopRecord(
   input: {
+    merchantId?: string | null;
     name: string;
     ownerAddress: Address;
     payoutAddress: Address;
@@ -211,6 +225,7 @@ export function createShopRecord(
 
     const shop: ShopRecord = {
       id: `shop_${randomBytes(6).toString('hex')}`,
+      merchantId: input.merchantId ?? null,
       slug,
       shopIdHash: idHash(slug),
       name: input.name.trim(),
