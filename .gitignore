@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment & Secrets (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+
+# Next.js / Web build
+web/.next/
+web/out/
+web/build/
+*.tsbuildinfo
+
+# Foundry build artifacts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# Local databases & logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite*
+*.log
+.DS_Store

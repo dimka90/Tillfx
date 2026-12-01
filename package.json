@@ -1,0 +1,17 @@
+{
+  "name": "tillfx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scam-proof multi-currency business checkout, Altana treasury, and Textile FX supplier-pay agent on Celo Mainnet",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter tillfx-web dev",
+    "build": "pnpm --filter tillfx-web build",
+    "typecheck": "pnpm --filter tillfx-web typecheck",
+    "test": "pnpm --filter tillfx-web test",
+    "test:contracts": "cd contracts && forge test -vv",
+    "build:contracts": "cd contracts && forge build"
+  }
+}
