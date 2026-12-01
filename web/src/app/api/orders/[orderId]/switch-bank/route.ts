@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSwitchConfig, initiateSwitchBankOnramp } from '@/lib/switch';
+import { mutateStore, readStore } from '@/lib/store';
+
+/**
+ * Generates a live Nigerian bank virtual account via Switch (`celo:usdt`) for this TillFX order.
+ * Shopper pays NGN via any Nigerian bank app -> Switch settles USD₮ straight into the merchant's Celo treasury.
+ */
+export async function POST(
+  _request: NextRequest,
+  context: { params: Promise<{ orderId: string }> },
+) {
+  const { orderId } = await context.params;
+  const db = readStore();
+  const order = db.orders.find((o) => o.id === orderId);
+  if (!order) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  const shop = db.shops.find((s) => s.id === order.shopId);
+  if (!shop) {
+    return NextResponse.json({ error: 'Shop not found' }, { status: 404 });
+  }
+
+  const cfg = getSwitchConfig();
+  if (!cfg.configured) {
+    return NextResponse.json(
+      { error: 'SWITCH_API_KEY is not configured in .env.' },
+      { status: 400 },
+    );
+  }
+
+  const amountNgn = Math.ceil(Number(BigInt(order.amountNgnMinor)) / 1e6);
+
+  try {
+    const onramp = await initiateSwitchBankOnramp({
+      reference: order.reference,
+      amountNgn,
+      walletAddress: shop.treasuryWallet,
+      holderName: shop.name,
+    });
+
+    mutateStore((d) => {
+      const target = d.orders.find((o) => o.id === order.id);
+      if (target && target.status === 'pending') {
+        target.status = 'awaiting_deposit';
+        target.paymentMethod = 'switch_bank';
+        target.switchReference = onramp.reference;
+      }
+    });
+
+    return NextResponse.json({
+      asset: cfg.asset,
+      settlementWallet: shop.treasuryWallet,
+      onramp,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not generate Nigerian virtual bank account from Switch.',
+      },
+      { status: 502 },
+    );
+  }
+}
