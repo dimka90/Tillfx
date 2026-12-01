@@ -15,7 +15,7 @@ function keyStorePath(): string {
 
 function readAll(): Record<string, Hex> {
   try {
-    return JSON.parse(readFileSync(keyStorePath(), 'utf8')) as Record<string, Hex>;
+    return JSON.parse(readFileSync(/*turbopackIgnore: true*/ keyStorePath(), 'utf8')) as Record<string, Hex>;
   } catch {
     return {};
   }

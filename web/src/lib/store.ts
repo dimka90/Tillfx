@@ -148,7 +148,7 @@ export function getStorePath(override?: string): string {
 export function readStore(filePath?: string): TillFXDatabase {
   const path = getStorePath(filePath);
   try {
-    const raw = readFileSync(path, 'utf8');
+    const raw = readFileSync(/*turbopackIgnore: true*/ path, 'utf8');
     const parsed = JSON.parse(raw) as Partial<TillFXDatabase>;
     return {
       shops: parsed.shops ?? [],
