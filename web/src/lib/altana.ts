@@ -16,6 +16,7 @@ import {
   type Wallet,
 } from '@altananetwork/sdk';
 import type { Address, Hex } from 'viem';
+import { generatePrivateKey } from 'viem/accounts';
 import {
   CELO_TOKENS,
   requireAttributionTag,
@@ -35,13 +36,6 @@ export interface TillFXSessionPolicyInput {
   period?: SpendPermission['period'];
 }
 
-/**
- * Builds the strict on-chain Altana session-key permission policy for a TillFX supplier-pay agent.
- * Even if the LLM were tricked by a prompt-injected invoice:
- *  - USDT cannot be transferred directly to arbitrary addresses (only swapped via Textile FX).
- *  - Spend caps per period are enforced on-chain by the Altana account contract.
- *  - The key expires automatically and can be revoked in one transaction.
- */
 export function buildTillFXAgentPermissions(
   input: TillFXSessionPolicyInput,
 ): SessionPermissions {
@@ -78,10 +72,20 @@ export function buildTillFXAgentPermissions(
   return { calls, spend };
 }
 
-/**
- * Creates an Altana SDK client targeting Celo Mainnet with both Altana and Loops House
- * ERC-8021 attribution (`altana,celo_5fd48c169d70`) baked into every executed transaction.
- */
+export function formatPermissionAllowlist(registryAddress?: Address): string[] {
+  const items = [
+    `Textile FX LimitOrderReactor (${TEXTILE_LIMIT_ORDER_REACTOR})`,
+    `Permit2 (${PERMIT2_ADDRESS})`,
+    `USD₮.approve(address,uint256) [raw USD₮.transfer BLOCKED]`,
+    `cNGN.approve(address,uint256)`,
+    `cNGN.transfer(address,uint256)`,
+  ];
+  if (registryAddress) {
+    items.push(`TillFXRegistry.recordSettlement (...) (${registryAddress})`);
+  }
+  return items;
+}
+
 export function createTillFXAltanaClient(options?: {
   attributionTag?: string;
   appUrl?: string;
@@ -121,9 +125,12 @@ export async function grantTillFXAgentSession(params: {
   adminPrivateKey: Hex;
   wallet: Wallet;
   policy: TillFXSessionPolicyInput;
+  sessionPrivateKey?: Hex;
 }) {
   const client = createTillFXAltanaClient();
   const signer = signerFromPrivateKey(params.adminPrivateKey);
+  const sessionPrivateKey = params.sessionPrivateKey ?? generatePrivateKey();
+  const sessionSigner = signerFromPrivateKey(sessionPrivateKey);
   const permissions = buildTillFXAgentPermissions(params.policy);
   const durationSeconds = params.policy.durationSeconds ?? 7 * 24 * 60 * 60;
   const expiry = Math.floor(Date.now() / 1000) + durationSeconds;
@@ -131,12 +138,14 @@ export async function grantTillFXAgentSession(params: {
   const granted = await client.grantSession({
     wallet: params.wallet,
     signer,
+    sessionSigner,
     permissions,
     expiry,
   });
 
   return {
     session: granted as Session,
+    sessionPrivateKey,
     serialized: serializeSession(granted),
     keyId: granted.keyId,
     keyHash: granted.keyHash,
