@@ -149,8 +149,8 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
       setSuppliers(shopsRes.suppliers ?? []);
       setAltana(altanaRes);
 
-      if (shopsRes.defaultAgentWallet && !shopPayout) {
-        setShopPayout(shopsRes.defaultAgentWallet);
+      if (shopsRes.defaultAgentWallet) {
+        setShopPayout((prev) => prev || shopsRes.defaultAgentWallet);
       }
 
       setSelectedShopId((prev) =>
@@ -164,7 +164,7 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
     } finally {
       setLoading(false);
     }
-  }, [shopPayout]);
+  }, []);
 
   useEffect(() => {
     void loadAll();

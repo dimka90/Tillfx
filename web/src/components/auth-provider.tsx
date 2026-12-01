@@ -160,13 +160,25 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
       const data = await res.json();
       setMerchant(data.merchant ?? null);
 
+      const target = redirectTargetRef.current || pendingRedirect || '/dashboard';
+      const alreadyOnTarget =
+        typeof window !== 'undefined' && window.location.pathname === target;
+
+      if (alreadyOnTarget) {
+        redirectTargetRef.current = null;
+        clearPendingRedirect();
+        setStatusToast(null);
+        return;
+      }
+
       if (willRedirect && !redirectingRef.current) {
         redirectingRef.current = true;
-        const target = redirectTargetRef.current || pendingRedirect || '/dashboard';
         redirectTargetRef.current = null;
         clearPendingRedirect();
         // Hard navigation guarantees the newly set HttpOnly cookie reaches /dashboard SSR immediately
         window.location.assign(target);
+      } else {
+        setStatusToast(null);
       }
     },
     [],
@@ -174,8 +186,13 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
 
   const { login } = useLogin({
     onComplete: ({ user: completedUser }) => {
-      setStatusToast('Signing you in…');
-      void syncPrivyUser(completedUser, true);
+      const target = redirectTargetRef.current || readPendingRedirect() || '/dashboard';
+      const shouldRedirect =
+        typeof window !== 'undefined' && window.location.pathname !== target;
+      if (shouldRedirect) {
+        setStatusToast('Signing you in…');
+      }
+      void syncPrivyUser(completedUser, shouldRedirect);
     },
     onError: (err) => {
       setStatusToast(null);
@@ -200,8 +217,13 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || loading || !authenticated || !user) return;
     const pendingRedirect = readPendingRedirect();
+    if (pendingRedirect && pathname === pendingRedirect) {
+      clearPendingRedirect();
+    }
     const onAuthEntryPage = pathname === '/' || pathname === '/login';
-    const shouldAutoRedirect = Boolean(pendingRedirect) || (!merchant && onAuthEntryPage);
+    const shouldAutoRedirect =
+      (Boolean(pendingRedirect) && pathname !== pendingRedirect) ||
+      (!merchant && onAuthEntryPage);
     const linkedWallet = user.linkedAccounts?.find(
       (acct) => acct.type === 'wallet' && 'address' in acct && typeof acct.address === 'string',
     ) as { address?: string } | undefined;
