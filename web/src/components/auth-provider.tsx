@@ -10,7 +10,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { PrivyProvider, useLogin, usePrivy } from '@privy-io/react-auth';
 import { celo } from 'viem/chains';
 import {
@@ -54,18 +54,47 @@ interface Eip1193Provider {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
 }
 
+const POST_LOGIN_REDIRECT_KEY = 'tillfx_post_login_redirect';
+
+function readPendingRedirect(): string | null {
+  try {
+    return window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function savePendingRedirect(path: string) {
+  try {
+    window.sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, path);
+  } catch {
+    // Ignore storage quota / private mode issues
+  }
+}
+
+function clearPendingRedirect() {
+  try {
+    window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 /**
  * Privy-powered bridge (used when NEXT_PUBLIC_PRIVY_APP_ID is configured).
- * Triggers the official Privy modal (Google + Email OTP + Wallet + Embedded Celo Wallet)
- * and syncs authenticated sessions into TillFX's signed HttpOnly merchant cookie.
+ * Triggers the official Privy modal (Google first, Email OTP, Wallet + Embedded Celo Wallet)
+ * and syncs authenticated sessions into TillFX's signed HttpOnly merchant cookie, then redirects
+ * reliably into /dashboard across in-modal AND full-page Google OAuth flows.
  */
 function PrivyAuthBridge({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { ready, authenticated, user, logout: privyLogout } = usePrivy();
   const [merchant, setMerchant] = useState<MerchantSession | null>(null);
   const [loading, setLoading] = useState(true);
   const redirectTargetRef = useRef<string | null>(null);
   const syncedKeyRef = useRef<string | null>(null);
+  const redirectingRef = useRef(false);
 
   const refreshMerchant = useCallback(async () => {
     try {
@@ -90,12 +119,21 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
         email?: { address: string };
         google?: { email?: string; name?: string | null };
         wallet?: { address: string };
+        linkedAccounts?: ReadonlyArray<{ type: string; address?: string }>;
       },
-      redirectAfter: boolean,
+      shouldRedirect: boolean,
     ) => {
-      const syncKey = `${privyUser.id}:${privyUser.wallet?.address ?? ''}`;
-      if (syncedKeyRef.current === syncKey && !redirectAfter) return;
+      const linkedWallet = privyUser.linkedAccounts?.find(
+        (acct) => acct.type === 'wallet' && typeof acct.address === 'string',
+      )?.address;
+      const walletAddress = privyUser.wallet?.address ?? linkedWallet ?? null;
+      const pendingRedirect = readPendingRedirect();
+      const willRedirect = shouldRedirect || Boolean(pendingRedirect);
+
+      const syncKey = `${privyUser.id}:${walletAddress ?? ''}`;
+      if (syncedKeyRef.current === syncKey && !willRedirect) return;
       syncedKeyRef.current = syncKey;
+
       const email = privyUser.google?.email ?? privyUser.email?.address ?? null;
       const res = await fetch('/api/auth/privy', {
         method: 'POST',
@@ -104,21 +142,27 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
           privyUserId: privyUser.id,
           email,
           googleName: privyUser.google?.name ?? null,
-          walletAddress: privyUser.wallet?.address ?? null,
+          walletAddress,
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setMerchant(data.merchant ?? null);
-        if (redirectAfter) {
-          const target = redirectTargetRef.current || '/dashboard';
-          redirectTargetRef.current = null;
-          router.push(target);
-          router.refresh();
-        }
+      if (!res.ok) {
+        syncedKeyRef.current = null;
+        return;
+      }
+
+      const data = await res.json();
+      setMerchant(data.merchant ?? null);
+
+      if (willRedirect && !redirectingRef.current) {
+        redirectingRef.current = true;
+        const target = redirectTargetRef.current || pendingRedirect || '/dashboard';
+        redirectTargetRef.current = null;
+        clearPendingRedirect();
+        // Hard navigation guarantees the newly set HttpOnly cookie reaches /dashboard SSR immediately
+        window.location.assign(target);
       }
     },
-    [router],
+    [],
   );
 
   const { login } = useLogin({
@@ -128,15 +172,24 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (!ready || !authenticated || !user) return;
+    if (!ready || loading || !authenticated || !user) return;
+    const pendingRedirect = readPendingRedirect();
+    const onAuthEntryPage = pathname === '/' || pathname === '/login';
+    const shouldAutoRedirect = Boolean(pendingRedirect) || (!merchant && onAuthEntryPage);
+    const linkedWallet = user.linkedAccounts?.find(
+      (acct) => acct.type === 'wallet' && 'address' in acct && typeof acct.address === 'string',
+    ) as { address?: string } | undefined;
+    const currentWallet = user.wallet?.address ?? linkedWallet?.address ?? null;
+
     const needsSync =
       !merchant ||
-      (user.wallet?.address &&
-        merchant.walletAddress?.toLowerCase() !== user.wallet.address.toLowerCase());
+      shouldAutoRedirect ||
+      (currentWallet && merchant.walletAddress?.toLowerCase() !== currentWallet.toLowerCase());
+
     if (needsSync) {
-      void syncPrivyUser(user, false);
+      void syncPrivyUser(user, shouldAutoRedirect);
     }
-  }, [ready, authenticated, user, merchant, syncPrivyUser]);
+  }, [ready, loading, authenticated, user, merchant, pathname, syncPrivyUser]);
 
   const openAuthModal = useCallback(
     (redirectTo = '/dashboard') => {
@@ -145,6 +198,7 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
         return;
       }
       redirectTargetRef.current = redirectTo;
+      savePendingRedirect(redirectTo);
       if (authenticated && user) {
         void syncPrivyUser(user, true);
         return;
@@ -156,14 +210,15 @@ function PrivyAuthBridge({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     syncedKeyRef.current = null;
+    redirectingRef.current = false;
+    clearPendingRedirect();
     await fetch('/api/auth/logout', { method: 'POST' });
     if (authenticated) {
       await privyLogout().catch(() => {});
     }
     setMerchant(null);
-    router.push('/');
-    router.refresh();
-  }, [authenticated, privyLogout, router]);
+    window.location.assign('/');
+  }, [authenticated, privyLogout]);
 
   return (
     <AuthContext.Provider
@@ -494,7 +549,10 @@ export function TillFXAuthProvider({ children }: { children: ReactNode }) {
       <PrivyProvider
         appId={privyAppId}
         config={{
-          loginMethods: ['google', 'email', 'wallet'],
+          loginMethodsAndOrder: {
+            primary: ['google', 'email', 'detected_ethereum_wallets', 'metamask'],
+            overflow: ['wallet_connect', 'coinbase_wallet', 'rainbow'],
+          },
           defaultChain: celo,
           supportedChains: [celo],
           embeddedWallets: {

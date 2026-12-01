@@ -22,13 +22,13 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-30 bg-[#fafaf7]/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1260px] items-center justify-between gap-4 px-5 py-3.5 sm:px-8 lg:px-10">
+      <div className="mx-auto flex max-w-[1260px] items-center justify-between gap-5 px-5 py-4.5 sm:px-8 lg:px-10">
         <BrandLogo />
 
         {/* Centered floating white capsule nav pill */}
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-0.5 rounded-full border border-[#e5ebe7] bg-white px-2 py-1 shadow-[0_2px_10px_rgba(17,21,20,0.03)] md:flex"
+          className="hidden items-center gap-1 rounded-full border border-[#e5ebe7] bg-white px-3 py-2 shadow-[0_2px_12px_rgba(17,21,20,0.035)] md:flex"
         >
           {CENTER_LINKS.map((link) => {
             const active = pathname === link.href;
@@ -36,10 +36,10 @@ export function TopNav() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-3.5 py-1.5 text-[13.5px] font-medium tracking-[-0.01em] transition-colors ${
+                className={`rounded-full px-4 py-1.5 text-[15px] font-medium tracking-[-0.01em] transition-colors ${
                   active
                     ? 'bg-[var(--panel)] font-semibold text-[var(--ink)]'
-                    : 'text-[#1c2220] hover:bg-[var(--panel)]/80 hover:text-[var(--ink)]'
+                    : 'text-[#161c1a] hover:bg-[var(--panel)]/80 hover:text-[var(--ink)]'
                 }`}
               >
                 {link.label}
@@ -48,27 +48,27 @@ export function TopNav() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-3 md:flex">
           {loading ? (
-            <div className="h-9 w-36 rounded-xl bg-[var(--panel)]" />
+            <div className="h-10 w-44 rounded-xl bg-[var(--panel)]" />
           ) : merchant ? (
             <>
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-white px-3.5 py-1.5 text-[13px] font-semibold text-[var(--ink)] shadow-2xs transition-colors hover:border-[var(--brand)]"
+                className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-white px-4 py-2 text-[14.5px] font-semibold text-[var(--ink)] shadow-2xs transition-colors hover:border-[var(--brand)]"
               >
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-[var(--ink)] font-display text-[11px] font-bold text-[var(--mint)]">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--ink)] font-display text-xs font-bold text-[var(--mint)]">
                   {merchant.businessName.slice(0, 1).toUpperCase()}
                 </span>
-                <span className="max-w-[140px] truncate">{merchant.businessName}</span>
+                <span className="max-w-[150px] truncate">{merchant.businessName}</span>
               </Link>
               <button
                 type="button"
                 onClick={() => void logout()}
                 title="Sign out"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 text-[14px] font-medium text-[var(--muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)]"
               >
-                <LogOut className="h-3.5 w-3.5" /> Sign out
+                <LogOut className="h-4 w-4" /> Sign out
               </button>
             </>
           ) : (
@@ -76,14 +76,14 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={() => openAuthModal('/dashboard')}
-                className="cursor-pointer rounded-xl px-3.5 py-2 text-[13.5px] font-medium text-[var(--ink)] transition-colors hover:bg-black/5"
+                className="cursor-pointer rounded-xl px-4 py-2.5 text-[15px] font-medium text-[var(--ink)] transition-colors hover:bg-black/5"
               >
                 Sign in
               </button>
               <button
                 type="button"
                 onClick={() => openAuthModal('/dashboard')}
-                className="cursor-pointer rounded-[10px] bg-[var(--ink)] px-4.5 py-2 text-[13.5px] font-semibold text-white shadow-xs transition-colors hover:bg-[var(--brand)]"
+                className="cursor-pointer rounded-[11px] bg-[var(--ink)] px-5.5 py-2.5 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-[var(--brand)]"
               >
                 Get started
               </button>

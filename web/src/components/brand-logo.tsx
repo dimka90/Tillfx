@@ -10,8 +10,8 @@ export function BrandLogo({
   return (
     <Link href={href} className="group inline-flex items-center gap-2.5">
       <svg
-        width="32"
-        height="32"
+        width="36"
+        height="36"
         viewBox="0 0 36 36"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
@@ -33,7 +33,7 @@ export function BrandLogo({
         />
       </svg>
       <span
-        className={`font-display text-[22px] font-bold leading-none tracking-[-0.04em] ${
+        className={`font-display text-[24px] font-bold leading-none tracking-[-0.04em] ${
           dark ? 'text-white' : 'text-[var(--ink)]'
         }`}
       >
