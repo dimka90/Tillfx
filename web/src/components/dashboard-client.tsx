@@ -770,6 +770,12 @@ export function DashboardClient() {
                         <Copy className="h-3.5 w-3.5 text-[var(--accent)]" />
                         {copiedId === sup.id ? 'Copied Bill Link!' : 'Copy Private Bill Link'}
                       </button>
+                      <a
+                        href={`/bill/${sup.billToken}`}
+                        className="flex items-center gap-1 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-2.5 py-1.5 font-medium text-[var(--accent)] hover:opacity-90"
+                      >
+                        Open Bill Portal <ExternalLink className="h-3 w-3" />
+                      </a>
 
                       <button
                         type="button"
