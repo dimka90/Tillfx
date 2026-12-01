@@ -29,7 +29,7 @@ Built for **Agents Open for Business** (Loops House · Celo Mainnet `42220`).
 - **Textile LimitOrderReactor:** `0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3`
 - **ERC-8004 Identity Registry:** `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`
 - **TillFXRegistry (Confirmation of Payee):** _Pending Day 1 mainnet deployment_
-- **TillFX ERC-8004 Agent ID:** _Pending Day 1 mainnet registration_
+- **TillFX ERC-8004 Agent ID:**  ([8004scan](https://8004scan.io/agent/42220/10199) · [tx](https://celoscan.io/tx/0x2bf89adce47d6739908b0fe7597a47215f1fd4498a9b3f50fc586904d21ac7ac))
 
 ## Local Setup
 

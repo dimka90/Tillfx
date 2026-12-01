@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs';
+import { resolve as resolveEnvPath } from 'node:path';
+const _rootEnv = resolveEnvPath(import.meta.dirname, '../.env');
+if (existsSync(_rootEnv)) process.loadEnvFile(_rootEnv);
 import type { Hex } from 'viem';
 import { createMerchantAltanaWallet } from '../web/src/lib/altana';
 

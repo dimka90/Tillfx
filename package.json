@@ -14,9 +14,9 @@
     "test:contracts": "cd contracts && forge test -vv",
     "build:contracts": "cd contracts && forge build",
     "fx:check": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx ../scripts/check-live-fx.ts",
-    "deploy:registry": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx --env-file=\"/home/dimka/Downloads/Meta Hackathon/.env\" ../scripts/deploy-registry.ts",
-    "register:8004": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx --env-file=\"/home/dimka/Downloads/Meta Hackathon/.env\" ../scripts/register-erc8004.ts",
-    "init:altana": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx --env-file=\"/home/dimka/Downloads/Meta Hackathon/.env\" ../scripts/init-altana-wallet.ts"
+    "deploy:registry": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx ../scripts/deploy-registry.ts",
+    "register:8004": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx ../scripts/register-erc8004.ts",
+    "init:altana": "NODE_OPTIONS=--dns-result-order=ipv4first pnpm --filter tillfx-web exec tsx ../scripts/init-altana-wallet.ts"
   },
   "type": "module"
 }

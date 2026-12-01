@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve as resolveEnvPath } from 'node:path';
+const _rootEnv = resolveEnvPath(import.meta.dirname, '../.env');
+if (existsSync(_rootEnv)) process.loadEnvFile(_rootEnv);
+
 import type { Hex } from 'viem';
 import {
   celoscanAddressUrl,
   celoscanTxUrl,
   createCeloPublicClient,
   createTaggedWalletClient,
+  parseGwei,
   requireAttributionTag,
   verifyTransactionTag,
 } from '../web/src/lib/celo';
@@ -17,9 +21,9 @@ async function main() {
   }
 
   const tag = requireAttributionTag();
-  const artifactPath = resolve(
-    process.cwd(),
-    'contracts/out/TillFXRegistry.sol/TillFXRegistry.json',
+  const artifactPath = resolveEnvPath(
+    import.meta.dirname,
+    '../contracts/out/TillFXRegistry.sol/TillFXRegistry.json',
   );
   const artifact = JSON.parse(readFileSync(artifactPath, 'utf8')) as {
     abi: unknown[];
@@ -29,12 +33,18 @@ async function main() {
   const walletClient = createTaggedWalletClient(privateKey, { attributionTag: tag });
   const publicClient = createCeloPublicClient();
 
+  const block = await publicClient.getBlock();
+  const baseFee = block.baseFeePerGas ?? parseGwei('200');
+  const maxPriorityFeePerGas = parseGwei('1');
+  const maxFeePerGas = (baseFee * 110n) / 100n + maxPriorityFeePerGas;
+
   console.log(`Deploying TillFXRegistry on Celo Mainnet from ${walletClient.account.address}...`);
   console.log(`ERC-8021 Attribution Tag: ${tag}`);
 
-  const hash = await walletClient.deployContract({
-    abi: artifact.abi,
-    bytecode: artifact.bytecode.object,
+  const hash = await walletClient.sendTransaction({
+    data: artifact.bytecode.object,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
   });
 
   console.log(`Deploy tx sent: ${celoscanTxUrl(hash)}`);
@@ -47,7 +57,9 @@ async function main() {
   console.log(`TillFXRegistry deployed at: ${receipt.contractAddress}`);
   console.log(`Explorer: ${celoscanAddressUrl(receipt.contractAddress)}`);
   console.log(`Verified ERC-8021 tags on-chain:`, decoded?.codes ?? []);
-  console.log(`\nAdd to .env:\nTILLFX_REGISTRY_ADDRESS=${receipt.contractAddress}\nNEXT_PUBLIC_TILLFX_REGISTRY_ADDRESS=${receipt.contractAddress}`);
+  console.log(
+    `\nAdd to .env:\nTILLFX_REGISTRY_ADDRESS=${receipt.contractAddress}\nNEXT_PUBLIC_TILLFX_REGISTRY_ADDRESS=${receipt.contractAddress}`,
+  );
 }
 
 main().catch((err) => {

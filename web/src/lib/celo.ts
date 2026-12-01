@@ -188,3 +188,5 @@ export function formatMinorUnits(amountMinor: bigint | string, decimals = 6): st
   const frac = (abs % base).toString().padStart(decimals, '0').replace(/0+$/, '');
   return `${negative ? '-' : ''}${whole.toString()}${frac ? `.${frac}` : ''}`;
 }
+
+export { decodeEventLog, parseGwei } from 'viem';
