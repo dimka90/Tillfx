@@ -56,7 +56,7 @@ export default function HomePage() {
   const agentId = process.env.NEXT_PUBLIC_ERC8004_AGENT_ID || '10199';
 
   return (
-    <div className="min-h-screen bg-[#fafaf7] text-[var(--ink)]">
+    <div className="min-h-screen overflow-x-hidden bg-[#fafaf7] text-[var(--ink)]">
       <TopNav />
 
       <main>
@@ -66,8 +66,8 @@ export default function HomePage() {
             <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-8">
               {/* Left Copy */}
               <div className="lg:col-span-5">
-                <p className="inline-flex items-center gap-3 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  <span className="h-px w-5 bg-[var(--muted)]/55" aria-hidden="true" />
+                <p className="inline-flex items-center gap-2.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:gap-3 sm:text-[10.5px] sm:tracking-[0.14em]">
+                  <span className="h-px w-4 shrink-0 bg-[var(--muted)]/55 sm:w-5" aria-hidden="true" />
                   Payments for shops, suppliers &amp; AI agents
                 </p>
 
