@@ -60,17 +60,17 @@ export default function HomePage() {
 
       <main>
         {/* FIRST VIEWPORT FOLD — Airy Hero + Live Animated Constellation + Bottom-Anchored Icon Carousel */}
-        <section className="flex min-h-[calc(100svh-76px)] flex-col justify-between">
-          <div className="mx-auto flex w-full max-w-[1320px] flex-1 items-center px-5 py-8 sm:px-8 lg:px-10 lg:py-6">
-            <div className="grid w-full items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <section className="flex min-h-[calc(100svh-70px)] flex-col justify-between">
+          <div className="mx-auto flex w-full max-w-[1260px] flex-1 items-center px-5 py-6 sm:px-8 lg:px-10 lg:py-4">
+            <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-8">
               {/* Left Copy */}
-              <div className="lg:col-span-5 xl:col-span-5">
-                <p className="inline-flex items-center gap-3 font-mono text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  <span className="h-px w-6 bg-[var(--muted)]/55" aria-hidden="true" />
+              <div className="lg:col-span-5">
+                <p className="inline-flex items-center gap-3 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span className="h-px w-5 bg-[var(--muted)]/55" aria-hidden="true" />
                   Payments for shops, suppliers &amp; AI agents
                 </p>
 
-                <h1 className="mt-5 font-display text-[54px] font-bold leading-[0.98] tracking-[-0.04em] text-[var(--ink)] sm:text-[68px] lg:text-[78px]">
+                <h1 className="mt-4 font-display text-[48px] font-bold leading-[1.0] tracking-[-0.04em] text-[var(--ink)] sm:text-[62px] lg:text-[70px]">
                   Naira and
                   <br />
                   stablecoins,
@@ -79,29 +79,29 @@ export default function HomePage() {
                     <span className="relative z-10">both ways.</span>
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-0.5 left-0 right-0 z-0 h-3 -rotate-[0.7deg] rounded-full bg-[#bce8d8]/85 sm:h-3.5"
+                      className="absolute bottom-0.5 left-0 right-0 z-0 h-2.5 -rotate-[0.7deg] rounded-full bg-[#bce8d8]/85 sm:h-3"
                     />
                   </span>
                 </h1>
 
-                <p className="mt-8 max-w-[475px] text-[18px] leading-[1.65] text-[var(--muted)] sm:text-[19px]">
+                <p className="mt-6 max-w-[430px] text-[15.5px] leading-[1.68] text-[var(--muted)] sm:text-[16px]">
                   Accept Nigerian bank transfers. Collect cNGN &amp; USDT on Celo. Hold funds in
                   your Altana treasury and let AI agents pay verified bills safely.
                 </p>
 
-                <div className="mt-9 flex flex-wrap items-center gap-6">
+                <div className="mt-8 flex flex-wrap items-center gap-6">
                   <StartTillFXButton label="Start with TillFX" variant="emerald" />
                   <a
                     href="#business"
-                    className="inline-flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
+                    className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-[var(--ink)] transition-colors hover:text-[var(--brand)]"
                   >
-                    See how it works <ArrowDown className="h-4 w-4" />
+                    See how it works <ArrowDown className="h-3.5 w-3.5" />
                   </a>
                 </div>
               </div>
 
               {/* Right Live-Animated Orbital Card Constellation */}
-              <div className="lg:col-span-7 xl:col-span-7">
+              <div className="lg:col-span-7">
                 <HeroConstellation />
               </div>
             </div>
