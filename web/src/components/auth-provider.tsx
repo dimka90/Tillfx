@@ -590,9 +590,7 @@ export function TillFXAuthProvider({ children }: { children: ReactNode }) {
       <PrivyProvider
         appId={privyAppId}
         config={{
-          loginMethodsAndOrder: {
-            primary: ['google', 'email', 'detected_ethereum_wallets', 'metamask'],
-          },
+          loginMethods: ['google', 'email', 'wallet'],
           defaultChain: celo,
           supportedChains: [celo],
           embeddedWallets: {
@@ -605,6 +603,7 @@ export function TillFXAuthProvider({ children }: { children: ReactNode }) {
             landingHeader: 'Welcome to TillFX',
             loginMessage: 'Log in or create an account. Nothing to install.',
             showWalletLoginFirst: false,
+            walletChainType: 'ethereum-only',
           },
         }}
       >
