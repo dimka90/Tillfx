@@ -1,6 +1,6 @@
 /**
  * Switch (api.onswitch.xyz) Direct Nigerian Naira Bank On-Ramp & Off-Ramp client for Celo Mainnet.
- * Live-verified asset: `celo:usdt` (NGN BANK <-> USD₮ on Celo Mainnet).
+ * Live-verified against api.onswitch.xyz: `celo:usdt` (NGN BANK <-> USD₮ on Celo Mainnet).
  */
 
 const COUNTRY = 'NG';
@@ -34,6 +34,15 @@ export interface SwitchOfframpResult {
   raw?: unknown;
 }
 
+export interface SwitchPaymentStatus {
+  reference: string;
+  status: string;
+  type?: string;
+  rate?: number;
+  source?: { amount?: number; currency?: string };
+  destination?: { amount?: number; currency?: string };
+}
+
 export function getSwitchConfig() {
   const apiKey = process.env.SWITCH_API_KEY?.trim() ?? '';
   const baseUrl = (process.env.SWITCH_BASE_URL?.trim() || 'https://api.onswitch.xyz').replace(
@@ -42,6 +51,16 @@ export function getSwitchConfig() {
   );
   const asset = process.env.SWITCH_ASSET?.trim() || 'celo:usdt';
   return { apiKey, baseUrl, asset, configured: Boolean(apiKey) };
+}
+
+/** Sanitizes a merchant or beneficiary name to match Switch's holder_name regex. */
+function sanitizeHolderName(name: string, fallback = 'TillFX Merchant'): string {
+  const cleaned = name
+    .replace(/[^A-Za-z0-9\s\-'&().,;]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 95);
+  return /[A-Za-z]/.test(cleaned) && cleaned.length >= 2 ? cleaned : fallback;
 }
 
 async function callSwitch<T>(
@@ -62,6 +81,7 @@ async function callSwitch<T>(
       'x-service-key': apiKey,
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15_000),
   });
 
   const json = (await res.json().catch(() => null)) as {
@@ -104,12 +124,13 @@ export async function listSwitchNigerianBanks(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SwitchBank[]> {
   const query = new URLSearchParams({ country: COUNTRY, channel: CHANNEL });
-  const data = await callSwitch<
-    SwitchBank[] | { institutions?: SwitchBank[]; banks?: SwitchBank[] }
-  >('GET', `/institutions?${query.toString()}`, undefined, fetchImpl);
-
-  if (Array.isArray(data)) return data;
-  return data.institutions ?? data.banks ?? [];
+  const data = await callSwitch<SwitchBank[]>(
+    'GET',
+    `/institution?${query.toString()}`,
+    undefined,
+    fetchImpl,
+  );
+  return Array.isArray(data) ? data : [];
 }
 
 export async function resolveSwitchBankAccount(
@@ -118,15 +139,30 @@ export async function resolveSwitchBankAccount(
 ): Promise<{ accountName: string | null }> {
   const data = await callSwitch<{ account_name?: string; accountName?: string }>(
     'POST',
-    '/lookup',
+    '/institution/lookup',
     {
       country: COUNTRY,
-      bank_code: params.bankCode,
-      account_number: params.accountNumber,
+      beneficiary: {
+        bank_code: params.bankCode,
+        account_number: params.accountNumber,
+      },
     },
     fetchImpl,
   );
   return { accountName: data.account_name ?? data.accountName ?? null };
+}
+
+export async function getSwitchPaymentStatus(
+  reference: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SwitchPaymentStatus> {
+  const query = new URLSearchParams({ reference });
+  return callSwitch<SwitchPaymentStatus>(
+    'GET',
+    `/payment/status?${query.toString()}`,
+    undefined,
+    fetchImpl,
+  );
 }
 
 /**
@@ -163,8 +199,12 @@ export async function initiateSwitchBankOnramp(
       channel: CHANNEL,
       amount: params.amountNgn,
       reference: params.reference,
-      wallet_address: params.walletAddress,
-      holder_name: params.holderName ?? 'TillFX Merchant',
+      exact_output: false,
+      beneficiary: {
+        holder_type: 'BUSINESS',
+        holder_name: sanitizeHolderName(params.holderName ?? 'TillFX Merchant'),
+        wallet_address: params.walletAddress,
+      },
     },
     fetchImpl,
   );
@@ -221,10 +261,12 @@ export async function initiateSwitchBankOfframp(
       amount: params.amountUsdt,
       reference: params.reference,
       refund_address: params.refundAddress,
+      exact_output: false,
       beneficiary: {
+        holder_type: 'INDIVIDUAL',
+        holder_name: sanitizeHolderName(params.accountName, 'TillFX Beneficiary'),
         bank_code: params.bankCode,
         account_number: params.accountNumber,
-        account_name: params.accountName,
       },
     },
     fetchImpl,
