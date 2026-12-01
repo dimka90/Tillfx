@@ -49,7 +49,7 @@ Merchants can verify any Nigerian NUBAN account holder name live and off-ramp Ce
 - **cNGN (Celo Mainnet, 6 dec):** `0xF6829D7393dAe24509eb1E52eE8e572e2E271a4f`
 - **Textile LimitOrderReactor:** `0xa9AA0a64769cBed4d3B1Ceb4Df01CdE915C235b3`
 - **ERC-8004 Identity Registry:** `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`
-- **TillFXRegistry (Confirmation of Payee):** _Ready to deploy (`pnpm deploy:registry`, 5/5 Forge tests passing)_
+- **TillFXRegistry (Confirmation of Payee):** `0x03d44c4127bd2ebf0d7c4216c072f217248f931e` ([Celoscan](https://celoscan.io/address/0x03d44c4127bd2ebf0d7c4216c072f217248f931e) · [ERC-8021 Tagged Deploy Tx](https://celoscan.io/tx/0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e))
 
 ---
 

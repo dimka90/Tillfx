@@ -31,6 +31,8 @@ async function main() {
     ...storeProofs.map((p) => p.txHash),
     // Known live ERC-8004 registration tx for Agent #10199
     '0x2bf89adce47d6739908b0fe7597a47215f1fd4498a9b3f50fc586904d21ac7ac',
+    // Known live TillFXRegistry (Confirmation of Payee) deployment tx
+    '0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e',
   ]);
 
   let passed = 0;
