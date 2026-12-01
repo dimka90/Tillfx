@@ -153,29 +153,28 @@ export function SwitchCashoutPanel() {
   }
 
   return (
-    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-[24px] border border-[var(--border)] bg-white p-6 sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <Building2 className="h-5 w-5 text-[var(--accent)]" /> Direct Nigerian Bank Cash-Out
-            (Switch)
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[var(--ink)]">
+            <Building2 className="h-5 w-5 text-[var(--brand)]" /> Direct Nigerian Bank Cash-Out
           </h2>
-          <p className="text-xs text-[var(--muted)]">
-            Convert Celo Mainnet <code className="text-white">{asset}</code> treasury directly into
-            any Nigerian NUBAN bank account via Switch (<code className="text-white">api.onswitch.xyz</code>).
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Off-ramp Celo Mainnet <code className="font-mono text-[var(--ink)]">{asset}</code>{' '}
+            directly to any of {banks.length || 367} Nigerian banks via Switch.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {rates && (
-            <div className="flex flex-wrap gap-2 font-mono text-xs">
-              <span className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[var(--muted)]">
+            <div className="tnum flex flex-wrap gap-2 font-mono text-xs">
+              <span className="rounded-full border border-[var(--border)] bg-[var(--panel)] px-3 py-1 text-[var(--muted)]">
                 Bank-In:{' '}
-                <strong className="text-white">
+                <strong className="text-[var(--ink)]">
                   {rates.onrampNgnPerUsdt ? `₦${rates.onrampNgnPerUsdt.toFixed(2)}` : '—'}
                 </strong>
               </span>
-              <span className="rounded-lg border border-[var(--accent)]/35 bg-[var(--accent-dim)] px-2.5 py-1 text-[var(--accent)]">
+              <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[var(--brand)]">
                 Cash-Out:{' '}
                 <strong>
                   {rates.offrampNgnPerUsdt ? `₦${rates.offrampNgnPerUsdt.toFixed(2)}/USD₮` : '—'}
@@ -186,28 +185,29 @@ export function SwitchCashoutPanel() {
           <button
             type="button"
             onClick={() => void loadSwitch()}
-            className="flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs text-[var(--muted)] hover:text-white"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`h-3.5 w-3.5 text-[var(--brand)] ${loading ? 'animate-spin' : ''}`} />
+            Refresh
           </button>
         </div>
       </div>
 
       {!configured ? (
-        <p className="mt-4 rounded-xl border border-[var(--warn)]/35 bg-[var(--warn)]/10 px-4 py-3 text-xs text-[var(--warn)]">
-          Add <code>SWITCH_API_KEY</code> to <code>.env</code> to enable live Nigerian bank transfers
-          and direct Naira cash-out.
+        <p className="mt-5 rounded-2xl bg-[var(--warn-soft)] px-4 py-3 text-xs font-medium text-[var(--warn)]">
+          Add <code>SWITCH_API_KEY</code> to <code>.env</code> to enable live Nigerian bank
+          transfers and direct Naira cash-out.
         </p>
       ) : (
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
-          <form onSubmit={handleInitiate} className="space-y-3">
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <form onSubmit={handleInitiate} className="space-y-3.5">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--muted)]" />
+              <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[var(--muted)]" />
               <input
                 value={bankFilter}
                 onChange={(e) => setBankFilter(e.target.value)}
-                placeholder={`Filter ${banks.length || ''} Nigerian banks (e.g. GTBank, OPay, Access, Kuda)`}
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-[var(--accent)]"
+                placeholder={`Filter ${banks.length || ''} Nigerian banks (GTBank, OPay, Access, Kuda…)`}
+                className="w-full rounded-xl border border-[var(--border-strong)] bg-white py-2.5 pl-10 pr-3 text-xs text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
             </div>
 
@@ -217,7 +217,7 @@ export function SwitchCashoutPanel() {
                 setBankCode(e.target.value);
                 setAccountName(null);
               }}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[var(--accent)]"
+              className="w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
             >
               {filteredBanks.length === 0 ? (
                 <option value="">
@@ -240,29 +240,29 @@ export function SwitchCashoutPanel() {
                   setAccountName(null);
                 }}
                 placeholder="10-digit NUBAN account number"
-                className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 font-mono text-sm text-white outline-none focus:border-[var(--accent)]"
+                className="tnum flex-1 rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
               />
               <button
                 type="button"
                 disabled={busy === 'lookup' || accountNumber.length !== 10 || !bankCode}
                 onClick={() => void handleLookup()}
-                className="cursor-pointer rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-4 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90 disabled:opacity-40"
+                className="cursor-pointer rounded-xl bg-[var(--brand-soft)] px-4 py-2 text-xs font-semibold text-[var(--brand)] hover:bg-[#d6eee5] disabled:opacity-40"
               >
                 {busy === 'lookup' ? 'Checking…' : 'Verify Name'}
               </button>
             </div>
 
             {accountName && (
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-3.5 py-2.5 text-xs text-[var(--accent)]">
+              <div className="flex items-center gap-2 rounded-xl border border-[#b7e2d1] bg-[var(--brand-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--brand-hover)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
-                  Verified Beneficiary: <strong className="text-white">{accountName}</strong>
+                  Verified Beneficiary: <strong className="text-[var(--ink)]">{accountName}</strong>
                 </span>
               </div>
             )}
 
-            <div className="flex items-center gap-3">
-              <label className="flex-1 text-xs text-[var(--muted)]">
+            <div className="flex items-center gap-4">
+              <label className="flex-1 text-xs font-semibold text-[var(--ink)]">
                 Amount to Cash Out (USD₮)
                 <input
                   type="number"
@@ -271,12 +271,12 @@ export function SwitchCashoutPanel() {
                   max="10000"
                   value={amountUsdt}
                   onChange={(e) => setAmountUsdt(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 font-mono text-sm text-white outline-none focus:border-[var(--accent)]"
+                  className="tnum mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
                 />
               </label>
               <div className="pt-5 text-right text-xs">
                 <span className="block text-[var(--muted)]">Est. Naira Payout</span>
-                <span className="font-mono text-sm font-semibold text-[var(--accent)]">
+                <span className="tnum font-display text-lg font-bold text-[var(--brand)]">
                   {estimatedNgn
                     ? `₦${estimatedNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`
                     : '—'}
@@ -287,7 +287,7 @@ export function SwitchCashoutPanel() {
             <button
               type="submit"
               disabled={busy === 'initiate' || !accountName}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-40"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-40"
             >
               <ArrowDownToLine className="h-4 w-4" />
               {busy === 'initiate'
@@ -296,51 +296,52 @@ export function SwitchCashoutPanel() {
             </button>
 
             {error && (
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)]">
+              <div className="flex items-center gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--danger)]">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
           </form>
 
-          <div className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-4">
+          <div className="flex flex-col justify-between rounded-2xl bg-[var(--panel)] p-5">
             {offramp ? (
-              <div className="space-y-3 text-xs">
+              <div className="space-y-3.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  <span className="font-semibold uppercase tracking-wider text-[var(--brand)]">
                     Live Switch Off-Ramp Ready
                   </span>
                   <span className="font-mono text-[var(--muted)]">{offramp.reference}</span>
                 </div>
                 <p className="text-[var(--muted)]">
-                  Send exact Celo Mainnet <strong className="text-white">USD₮</strong> below; Switch
-                  instantly credits <strong className="text-white">{accountName}</strong> in NGN.
+                  Send exact Celo Mainnet <strong className="text-[var(--ink)]">USD₮</strong> below;
+                  Switch settles Naira straight to{' '}
+                  <strong className="text-[var(--ink)]">{accountName}</strong>.
                 </p>
 
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 font-mono">
+                <div className="rounded-xl border border-[var(--border)] bg-white p-3.5 font-mono">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[var(--muted)]">Deposit Address (Celo)</span>
                     <button
                       type="button"
                       onClick={() => copyDeposit(offramp.depositAddress)}
-                      className="flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                      className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
                     >
                       <Copy className="h-3 w-3" /> {copied ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <p className="mt-1 break-all text-white">{offramp.depositAddress}</p>
+                  <p className="mt-1 break-all text-[var(--ink)]">{offramp.depositAddress}</p>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-2 font-mono">
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5">
+                <dl className="tnum grid grid-cols-2 gap-2.5 font-mono">
+                  <div className="rounded-xl border border-[var(--border)] bg-white p-3">
                     <dt className="text-[var(--muted)]">Send Amount</dt>
-                    <dd className="mt-0.5 text-sm font-semibold text-white">
+                    <dd className="mt-0.5 text-sm font-bold text-[var(--ink)]">
                       {offramp.depositAmountUsdt ?? amountUsdt} USD₮
                     </dd>
                   </div>
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5">
+                  <div className="rounded-xl border border-[var(--border)] bg-white p-3">
                     <dt className="text-[var(--muted)]">Bank Receives</dt>
-                    <dd className="mt-0.5 text-sm font-semibold text-[var(--accent)]">
+                    <dd className="mt-0.5 text-sm font-bold text-[var(--brand)]">
                       {offramp.destinationNgn
                         ? `₦${offramp.destinationNgn.toLocaleString('en-NG')}`
                         : estimatedNgn
@@ -357,16 +358,18 @@ export function SwitchCashoutPanel() {
                 )}
               </div>
             ) : (
-              <div className="my-auto space-y-2 text-xs text-[var(--muted)]">
-                <p className="font-semibold text-white">How Direct Bank Cash-Out Works</p>
-                <ol className="list-decimal space-y-1.5 pl-4">
-                  <li>Select your Nigerian bank and verify your 10-digit NUBAN holder name live.</li>
+              <div className="my-auto space-y-2.5 text-xs text-[var(--muted)]">
+                <p className="font-display text-base font-bold text-[var(--ink)]">
+                  How direct bank cash-out works
+                </p>
+                <ol className="list-decimal space-y-2 pl-4 leading-relaxed">
+                  <li>Pick any Nigerian bank and verify your 10-digit NUBAN holder name live.</li>
                   <li>
-                    Enter how much <code className="text-white">USD₮</code> to convert from your
-                    Altana treasury at the live NGN rate.
+                    Enter how much <code className="font-mono text-[var(--ink)]">USD₮</code> to
+                    convert from your Altana treasury at Switch&apos;s live Naira rate.
                   </li>
                   <li>
-                    Switch generates a single-use Celo <code className="text-white">USD₮</code>{' '}
+                    Switch generates a single-use Celo <code className="font-mono text-[var(--ink)]">USD₮</code>{' '}
                     deposit address and settles Naira straight into your Nigerian bank account.
                   </li>
                 </ol>

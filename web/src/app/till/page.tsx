@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export default function TillPage() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[var(--app-bg)]">
       <TopNav />
       <TillClient />
     </div>

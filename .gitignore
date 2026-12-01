@@ -30,3 +30,4 @@ contracts/broadcast/
 *.log
 .DS_Store
 .data/
+web/AGENTS.md

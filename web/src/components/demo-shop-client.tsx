@@ -25,7 +25,7 @@ const PRODUCTS: Product[] = [
     name: 'Mambilla Single-Origin Sample (100g)',
     tagline: 'Light-cost live Celo Mainnet test item — roasted fresh in Lagos.',
     priceNgn: 1500,
-    badge: '≈ $1.03 USD₮ · Best for Live Test',
+    badge: '≈ $1.03 USD₮ · Live Test Item',
   },
   {
     id: 'abeokuta-roast',
@@ -114,49 +114,51 @@ export function DemoShopClient() {
         onLoad={() => setSdkReady(true)}
       />
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8">
+      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-6">
         {/* Storefront Banner */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <section className="rounded-[28px] bg-[var(--forest)] p-7 text-white sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[var(--warn)]/15 text-[var(--warn)]">
+            <div className="flex items-center gap-4">
+              <div className="grid h-13 w-13 place-items-center rounded-2xl bg-white/12 text-[var(--gold)]">
                 <Coffee className="h-6 w-6" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold text-white">Lagos Craft Roasters</h1>
-                  <span className="rounded-full border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--accent)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                    Lagos Craft Roasters
+                  </h1>
+                  <span className="rounded-full bg-white/12 px-3 py-0.5 font-mono text-[10px] font-semibold text-[var(--mint)]">
                     3rd-Party Storefront Demo
                   </span>
                 </div>
-                <p className="text-sm text-[var(--muted)]">
-                  Powered by TillFX&apos;s 2-line <code className="text-white">checkout.js</code>{' '}
-                  embed — click any product to launch the live multi-rail Celo + Switch + x402 modal.
+                <p className="mt-1 text-sm text-white/75">
+                  Powered by TillFX&apos;s 2-line <code className="text-[var(--mint)]">checkout.js</code>{' '}
+                  embed — click any product to open the multi-rail checkout modal.
                 </p>
               </div>
             </div>
-            <span className="font-mono text-xs text-[var(--muted)]">
+            <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs text-white/80">
               checkout.js:{' '}
-              <strong className={sdkReady ? 'text-[var(--accent)]' : 'text-[var(--warn)]'}>
-                {sdkReady ? 'loaded ✓' : 'loading…'}
+              <strong className={sdkReady ? 'text-[var(--mint)]' : 'text-[var(--gold)]'}>
+                {sdkReady ? 'ready ✓' : 'loading…'}
               </strong>
             </span>
           </div>
         </section>
 
         {paidOrder && (
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-5 py-4 text-sm text-[var(--accent)]">
-            <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <div className="flex items-center gap-3 rounded-2xl border border-[#b7e2d1] bg-[var(--brand-soft)] px-5 py-4 text-sm font-medium text-[var(--brand-hover)]">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--brand)]" />
             <span>
               <strong>Storefront callback received!</strong> Order{' '}
-              <code className="text-white">{paidOrder.reference || 'paid'}</code> verified via{' '}
-              <code>TillFX.checkout.onSuccess</code>.
+              <code className="font-mono text-[var(--ink)]">{paidOrder.reference || 'paid'}</code>{' '}
+              verified via <code>TillFX.checkout.onSuccess</code>.
             </span>
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-4 py-3 text-xs text-[var(--danger)]">
+          <div className="rounded-2xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
             {error}
           </div>
         )}
@@ -166,22 +168,24 @@ export function DemoShopClient() {
           {PRODUCTS.map((product) => (
             <div
               key={product.id}
-              className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+              className="flex flex-col justify-between rounded-[24px] border border-[var(--border)] bg-white p-6 transition-colors hover:border-[var(--brand)]"
             >
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg)] px-2.5 py-1 font-mono text-[10px] text-[var(--accent)]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-soft)] px-2.5 py-1 font-mono text-[10px] font-semibold text-[var(--brand)]">
                   <Sparkles className="h-3 w-3" /> {product.badge}
                 </span>
-                <h2 className="mt-3 text-lg font-semibold text-white">{product.name}</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
+                <h2 className="mt-3.5 font-display text-xl font-bold text-[var(--ink)]">
+                  {product.name}
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
                   {product.tagline}
                 </p>
               </div>
 
-              <div className="mt-6 space-y-3 border-t border-[var(--border)] pt-4">
+              <div className="mt-6 space-y-3.5 border-t border-[var(--border)] pt-4">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs text-[var(--muted)]">Price</span>
-                  <span className="font-mono text-xl font-bold text-white">
+                  <span className="text-xs font-medium text-[var(--muted)]">Price</span>
+                  <span className="tnum font-display text-2xl font-extrabold text-[var(--ink)]">
                     ₦{product.priceNgn.toLocaleString('en-NG')}
                   </span>
                 </div>
@@ -189,7 +193,7 @@ export function DemoShopClient() {
                   type="button"
                   disabled={busyId === product.id}
                   onClick={() => void launchCheckout(product)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   {busyId === product.id ? 'Opening TillFX Modal…' : 'Pay with TillFX'}
@@ -200,27 +204,28 @@ export function DemoShopClient() {
         </section>
 
         {/* Copy-Paste 2-Line Embed Snippet */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <section className="rounded-[28px] border border-[var(--border)] bg-white p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Code2 className="h-4 w-4 text-[var(--accent)]" /> 2-Line Storefront Integration
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[var(--ink)]">
+              <Code2 className="h-4 w-4 text-[var(--brand)]" /> 2-Line Storefront Integration
             </h2>
             <button
               type="button"
               onClick={copySnippet}
-              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs text-white hover:border-[var(--accent)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
             >
-              <Copy className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <Copy className="h-3.5 w-3.5 text-[var(--brand)]" />
               {copiedSnippet ? 'Copied Snippet!' : 'Copy HTML Embed'}
             </button>
           </div>
-          <p className="mt-1 text-xs text-[var(--muted)]">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
             Drop these two lines into any HTML page, Shopify theme, or WordPress store to accept
-            Nigerian Bank Transfers, Celo <code className="text-white">cNGN</code> /{' '}
-            <code className="text-white">USD₮</code>, and autonomous AI agent{' '}
-            <code className="text-white">x402</code> payments with zero backend code.
+            Nigerian Bank Transfers, Celo <code className="font-mono text-[var(--ink)]">cNGN</code>{' '}
+            / <code className="font-mono text-[var(--ink)]">USD₮</code>, and autonomous AI agent{' '}
+            <code className="font-mono text-[var(--ink)]">x402</code> payments with zero backend
+            code.
           </p>
-          <pre className="mt-3 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs text-[var(--accent)]">
+          <pre className="mt-4 overflow-x-auto rounded-2xl bg-[var(--forest)] p-5 font-mono text-xs text-[var(--mint)]">
             {snippet}
           </pre>
         </section>

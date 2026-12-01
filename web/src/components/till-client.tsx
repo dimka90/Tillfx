@@ -76,7 +76,6 @@ export function TillClient() {
     void loadData();
   }, [loadData]);
 
-  // Poll active order until paid
   useEffect(() => {
     if (!activeOrder || activeOrder.status === 'paid' || activeOrder.status === 'swept') {
       return;
@@ -120,7 +119,7 @@ export function TillClient() {
       const qr = await QRCode.toDataURL(checkoutUrl, {
         width: 260,
         margin: 2,
-        color: { dark: '#0b1014', light: '#ffffff' },
+        color: { dark: '#03201a', light: '#ffffff' },
       });
 
       setActiveOrder(data.order);
@@ -144,27 +143,29 @@ export function TillClient() {
   const activePaid = activeOrder?.status === 'paid' || activeOrder?.status === 'swept';
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8">
+    <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-[var(--accent)]">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[var(--brand)]">
             Point-of-Sale Terminal
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">In-Person QR Shop Till</h1>
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-[-0.03em] text-[var(--ink)]">
+            In-Person QR Shop Till
+          </h1>
           <p className="mt-1 text-sm text-[var(--muted)]">
             Ring up any sale in Naira. Customers scan to pay with{' '}
-            <strong className="text-white">cNGN</strong>,{' '}
-            <strong className="text-white">USD₮</strong>,{' '}
-            <strong className="text-white">Nigerian Bank Transfer (Switch)</strong>, or{' '}
-            <strong className="text-white">AI Agent x402</strong>.
+            <strong className="text-[var(--ink)]">Nigerian Bank Transfer</strong>,{' '}
+            <strong className="text-[var(--ink)]">cNGN</strong>,{' '}
+            <strong className="text-[var(--ink)]">USD₮</strong>, or{' '}
+            <strong className="text-[var(--ink)]">AI Agent x402</strong>.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void loadData()}
-          className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-white hover:border-[var(--accent)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
         >
-          <RefreshCw className="h-3.5 w-3.5 text-[var(--accent)]" /> Refresh Orders
+          <RefreshCw className="h-3.5 w-3.5 text-[var(--brand)]" /> Refresh Orders
         </button>
       </div>
 
@@ -172,21 +173,23 @@ export function TillClient() {
         {/* Keypad / Form */}
         <form
           onSubmit={handleGenerateQr}
-          className="flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6"
+          className="flex flex-col gap-4 rounded-[28px] border border-[var(--border)] bg-white p-6 sm:p-7"
         >
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Store className="h-4 w-4 text-[var(--accent)]" /> Ring Up Sale
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[var(--ink)]">
+              <Store className="h-4 w-4 text-[var(--brand)]" /> Ring Up Sale
             </h2>
-            <span className="font-mono text-xs text-[var(--muted)]">Live Textile FX Quote</span>
+            <span className="rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--brand)]">
+              Live Textile FX
+            </span>
           </div>
 
-          <label className="text-xs text-[var(--muted)]">
+          <label className="text-xs font-semibold text-[var(--ink)]">
             Merchant Shop
             <select
               value={selectedSlug}
               onChange={(e) => setSelectedSlug(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[var(--accent)]"
+              className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm font-medium text-[var(--ink)] outline-none focus:border-[var(--brand)]"
             >
               {shops.length === 0 ? (
                 <option value="demo-roasters">Demo Roasters (Auto-provisioned)</option>
@@ -200,7 +203,7 @@ export function TillClient() {
             </select>
           </label>
 
-          <label className="text-xs text-[var(--muted)]">
+          <label className="text-xs font-semibold text-[var(--ink)]">
             Amount in Naira (₦ / cNGN)
             <input
               required
@@ -209,7 +212,7 @@ export function TillClient() {
               step="100"
               value={amountNgn}
               onChange={(e) => setAmountNgn(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 font-mono text-2xl font-bold text-white outline-none focus:border-[var(--accent)]"
+              className="tnum mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--panel)]/40 px-4 py-3.5 font-display text-3xl font-extrabold text-[var(--ink)] outline-none focus:border-[var(--brand)] focus:bg-white"
             />
           </label>
 
@@ -219,26 +222,26 @@ export function TillClient() {
                 key={val}
                 type="button"
                 onClick={() => setAmountNgn(String(val))}
-                className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--bg)] py-1.5 font-mono text-xs text-white hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                className="tnum cursor-pointer rounded-full border border-[var(--border)] bg-[var(--panel)] py-1.5 font-mono text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
               >
                 ₦{val.toLocaleString('en-NG')}
               </button>
             ))}
           </div>
 
-          <label className="text-xs text-[var(--muted)]">
+          <label className="text-xs font-semibold text-[var(--ink)]">
             Item / Description
             <input
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. 2x Espresso & Croissant"
-              className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[var(--accent)]"
+              className="mt-1.5 w-full rounded-xl border border-[var(--border-strong)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
             />
           </label>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)]">
+            <div className="flex items-center gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--danger)]">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -247,7 +250,7 @@ export function TillClient() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-auto flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
+            className="mt-auto flex cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--forest)] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
           >
             <QrCode className="h-4 w-4" />
             {busy ? 'Quoting Live Textile FX & Building QR…' : 'Generate Customer QR Code'}
@@ -255,7 +258,7 @@ export function TillClient() {
         </form>
 
         {/* Active Customer QR Display */}
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center">
+        <div className="flex flex-col items-center justify-center rounded-[28px] border border-[var(--border)] bg-white p-6 text-center sm:p-7">
           {activeOrder && qrDataUrl ? (
             <div className="w-full max-w-sm space-y-4">
               <div className="flex items-center justify-between text-xs">
@@ -263,8 +266,8 @@ export function TillClient() {
                 <span
                   className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                     activePaid
-                      ? 'bg-[var(--accent-dim)] text-[var(--accent)]'
-                      : 'bg-[var(--warn)]/15 text-[var(--warn)]'
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                      : 'bg-[var(--warn-soft)] text-[var(--warn)]'
                   }`}
                 >
                   {activePaid ? 'PAID ✓' : 'WAITING FOR PAYMENT…'}
@@ -272,10 +275,12 @@ export function TillClient() {
               </div>
 
               {activePaid ? (
-                <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] p-6">
-                  <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--accent)]" />
-                  <p className="mt-3 text-lg font-bold text-white">Payment Received!</p>
-                  <p className="mt-1 font-mono text-xs text-[var(--accent)]">
+                <div className="rounded-2xl border border-[#b7e2d1] bg-[var(--brand-soft)] p-6">
+                  <CheckCircle2 className="mx-auto h-12 w-12 text-[var(--brand)]" />
+                  <p className="mt-3 font-display text-lg font-bold text-[var(--ink)]">
+                    Payment Received!
+                  </p>
+                  <p className="tnum mt-1 font-mono text-xs text-[var(--brand-hover)]">
                     ₦{formatMinorUnits(activeOrder.amountNgnMinor)} settled via{' '}
                     {activeOrder.paymentMethod.replace('_', ' ')}
                   </p>
@@ -284,14 +289,14 @@ export function TillClient() {
                       href={celoscanTxUrl(activeOrder.txHash)}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-white underline"
+                      className="mt-3 inline-flex items-center gap-1 font-mono text-xs font-semibold text-[var(--ink)] underline"
                     >
                       Verify on Celoscan <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
               ) : (
-                <div className="inline-block rounded-2xl bg-white p-3 shadow-lg">
+                <div className="inline-block rounded-3xl border border-[var(--border)] bg-white p-4 shadow-xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrDataUrl}
@@ -302,10 +307,10 @@ export function TillClient() {
               )}
 
               <div>
-                <p className="font-mono text-2xl font-bold text-white">
+                <p className="tnum font-display text-3xl font-extrabold text-[var(--ink)]">
                   ₦{Number(formatMinorUnits(activeOrder.amountNgnMinor)).toLocaleString('en-NG')}
                 </p>
-                <p className="font-mono text-xs text-[var(--accent)]">
+                <p className="tnum font-mono text-xs font-semibold text-[var(--brand)]">
                   ≈ {formatMinorUnits(activeOrder.amountUsdtMinor)} USD₮ · {activeOrder.description}
                 </p>
               </div>
@@ -314,24 +319,28 @@ export function TillClient() {
                 <button
                   type="button"
                   onClick={copyLink}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-medium text-white hover:border-[var(--accent)]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
                 >
-                  <Copy className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <Copy className="h-3.5 w-3.5 text-[var(--brand)]" />
                   {copied ? 'Copied Pay Link!' : 'Copy Pay Link'}
                 </button>
                 <Link
                   href={`/pay/${activeOrder.id}`}
-                  className="flex items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--forest)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand)]"
                 >
                   Open Hosted Checkout <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
           ) : (
-            <div className="max-w-xs space-y-2 text-[var(--muted)]">
-              <QrCode className="mx-auto h-12 w-12 opacity-40" />
-              <p className="text-sm font-semibold text-white">Ready for Next Customer</p>
-              <p className="text-xs">
+            <div className="max-w-xs space-y-2.5 text-[var(--muted)]">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--panel)] text-[var(--brand)]">
+                <QrCode className="h-7 w-7" />
+              </span>
+              <p className="font-display text-lg font-bold text-[var(--ink)]">
+                Ready for Next Customer
+              </p>
+              <p className="text-xs leading-relaxed">
                 Enter an amount on the left to generate a live Celo / Switch / x402 payment QR code.
               </p>
             </div>
@@ -340,27 +349,31 @@ export function TillClient() {
       </section>
 
       {/* Recent Till Orders */}
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-        <h2 className="text-base font-semibold">Recent Checkout Orders ({orders.length})</h2>
+      <section className="rounded-[28px] border border-[var(--border)] bg-white p-6">
+        <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+          Recent Checkout Orders ({orders.length})
+        </h2>
         {orders.length === 0 ? (
           <p className="mt-3 text-sm text-[var(--muted)]">
             No checkout orders yet. Ring up a sale above or test the Demo Shop.
           </p>
         ) : (
-          <div className="mt-4 space-y-2">
+          <div className="mt-4 divide-y divide-[var(--border)]">
             {orders.map((ord) => (
               <div
                 key={ord.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 px-4 py-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold text-white">#{ord.reference}</span>
+                    <span className="font-mono font-semibold text-[var(--ink)]">
+                      #{ord.reference}
+                    </span>
                     <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                         ord.status === 'paid' || ord.status === 'swept'
-                          ? 'bg-[var(--accent-dim)] text-[var(--accent)]'
-                          : 'bg-white/10 text-[var(--muted)]'
+                          ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                          : 'bg-[var(--panel)] text-[var(--muted)]'
                       }`}
                     >
                       {ord.status}
@@ -370,8 +383,8 @@ export function TillClient() {
                 </div>
 
                 <div className="flex items-center gap-4">
-                  <div className="text-right font-mono">
-                    <p className="font-semibold text-white">
+                  <div className="tnum text-right font-mono">
+                    <p className="font-semibold text-[var(--ink)]">
                       ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
                     </p>
                     <p className="text-[11px] text-[var(--muted)]">
@@ -380,7 +393,7 @@ export function TillClient() {
                   </div>
                   <Link
                     href={`/pay/${ord.id}`}
-                    className="rounded-lg border border-[var(--border)] px-3 py-1.5 font-medium text-[var(--accent)] hover:border-[var(--accent)]"
+                    className="rounded-full border border-[var(--border-strong)] px-3.5 py-1.5 font-semibold text-[var(--brand)] hover:border-[var(--brand)]"
                   >
                     Open →
                   </Link>

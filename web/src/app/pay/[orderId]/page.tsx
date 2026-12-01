@@ -22,23 +22,26 @@ export default async function PayOrderPage({
 
   if (!order || !shop) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-[var(--app-bg)]">
         {!isEmbedded && <TopNav />}
-        <main className="mx-auto max-w-lg px-6 py-16 text-center">
-          <h1 className="text-2xl font-bold text-white">Checkout Order Not Found</h1>
+        <main className="mx-auto max-w-lg px-6 py-20 text-center">
+          <h1 className="font-display text-2xl font-bold text-[var(--ink)]">
+            Checkout Order Not Found
+          </h1>
           <p className="mt-2 text-sm text-[var(--muted)]">
-            Order <code className="text-white">{orderId}</code> does not exist or has expired.
+            Order <code className="font-mono text-[var(--ink)]">{orderId}</code> does not exist or
+            has expired.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
               href="/till"
-              className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-black"
+              className="rounded-full bg-[var(--forest)] px-5 py-2.5 text-sm font-semibold text-white"
             >
               Open QR Till
             </Link>
             <Link
               href="/demo-shop"
-              className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-full border border-[var(--border-strong)] bg-white px-5 py-2.5 text-sm font-semibold text-[var(--ink)]"
             >
               Try Demo Shop
             </Link>
@@ -49,7 +52,7 @@ export default async function PayOrderPage({
   }
 
   return (
-    <div className={isEmbedded ? 'min-h-screen bg-[var(--bg)]' : 'min-h-screen'}>
+    <div className={isEmbedded ? 'min-h-screen bg-white' : 'min-h-screen bg-[var(--app-bg)]'}>
       {!isEmbedded && <TopNav />}
       <CheckoutClient
         orderId={order.id}

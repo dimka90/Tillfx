@@ -81,7 +81,7 @@
         'position:fixed',
         'inset:0',
         'z-index:2147483647',
-        'background:rgba(5,9,13,0.78)',
+        'background:rgba(3,32,26,0.58)',
         'backdrop-filter:blur(6px)',
         'display:flex',
         'align-items:center',
@@ -99,11 +99,11 @@
         'width:100%',
         'max-width:540px',
         'height:min(760px,92vh)',
-        'background:#0b1014',
-        'border:1px solid #22303c',
-        'border-radius:20px',
+        'background:#ffffff',
+        'border:1px solid #e3eae6',
+        'border-radius:28px',
         'overflow:hidden',
-        'box-shadow:0 24px 80px rgba(0,0,0,0.65)',
+        'box-shadow:0 24px 80px rgba(3,32,26,0.28)',
         'display:flex',
         'flex-direction:column',
       ].join(';'),
@@ -116,18 +116,18 @@
         'display:flex',
         'align-items:center',
         'justify-content:space-between',
-        'padding:12px 16px',
-        'background:#121a21',
-        'border-bottom:1px solid #22303c',
-        'color:#f3f7fa',
+        'padding:14px 18px',
+        'background:#f3f6f4',
+        'border-bottom:1px solid #e3eae6',
+        'color:#141a18',
         'font-size:13px',
       ].join(';'),
     );
 
     var brand = document.createElement('div');
-    brand.setAttribute('style', 'display:flex;align-items:center;gap:8px;font-weight:600');
+    brand.setAttribute('style', 'display:flex;align-items:center;gap:8px;font-weight:700');
     brand.innerHTML =
-      '<span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#35d07f;color:#000;font-weight:800;font-size:11px">TF</span>' +
+      '<span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#03201a;color:#35d07f;font-weight:800;font-size:11px">TF</span>' +
       '<span>' +
       (title || 'TillFX Secure Checkout') +
       '</span>';
@@ -142,7 +142,7 @@
     openTab.textContent = 'Open tab ↗';
     openTab.setAttribute(
       'style',
-      'color:#35d07f;text-decoration:none;font-size:12px;font-weight:500',
+      'color:#12805f;text-decoration:none;font-size:12px;font-weight:600',
     );
 
     var closeBtn = document.createElement('button');
@@ -151,7 +151,7 @@
     closeBtn.textContent = '✕';
     closeBtn.setAttribute(
       'style',
-      'background:transparent;border:1px solid #22303c;color:#93a7b8;width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:13px',
+      'background:#ffffff;border:1px solid #cdd8d2;color:#5b6866;width:30px;height:30px;border-radius:999px;cursor:pointer;font-size:13px',
     );
     closeBtn.onclick = function () {
       closeModal(true);
@@ -168,7 +168,7 @@
     iframe.setAttribute('allow', 'clipboard-write');
     iframe.setAttribute(
       'style',
-      'width:100%;flex:1;border:0;background:#0b1014',
+      'width:100%;flex:1;border:0;background:#ffffff',
     );
 
     frameWrap.appendChild(header);

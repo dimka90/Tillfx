@@ -1,19 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0b1014;
-  --surface: #121a21;
-  --border: #22303c;
-  --text: #f3f7fa;
-  --muted: #93a7b8;
-  --accent: #35d07f;
-  --accent-dim: rgba(53, 208, 127, 0.14);
-  --warn: #fbcc5c;
-  --danger: #ff6b6b;
+  --bg: #ffffff;
+  --app-bg: #f6f8f7;
+  --panel: #f3f6f4;
+  --surface: #ffffff;
+  --border: #e3eae6;
+  --border-strong: #cdd8d2;
+  --ink: #141a18;
+  --muted: #5b6866;
+  --brand: #12805f;
+  --brand-hover: #0b5d44;
+  --brand-soft: #e8f5f0;
+  --forest: #03201a;
+  --forest-card: #0a2f27;
+  --mint: #35d07f;
+  --gold: #fbcc5c;
+  --warn: #a66006;
+  --warn-soft: #fef6e7;
+  --danger: #c42b2b;
+  --danger-soft: #fef2f2;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   background: var(--bg);
-  color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+::selection {
+  background: rgba(18, 128, 95, 0.18);
+  color: #03201a;
+}
+
+details.tillfx-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+details.tillfx-faq[open] .faq-plus {
+  transform: rotate(45deg);
 }

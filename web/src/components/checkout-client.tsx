@@ -84,7 +84,7 @@ export function CheckoutClient({
 }) {
   const [order, setOrder] = useState<OrderData>(initialOrder);
   const [shop] = useState<ShopData>(initialShop);
-  const [tab, setTab] = useState<PaymentTab>('wallet');
+  const [tab, setTab] = useState<PaymentTab>('bank');
   const [selectedToken, setSelectedToken] = useState<'CNGN' | 'USDT'>('CNGN');
 
   const [walletBusy, setWalletBusy] = useState(false);
@@ -121,7 +121,7 @@ export function CheckoutClient({
         setOrder(data.order);
       }
     } catch {
-      // ignore transient network glitches during polling
+      // ignore transient network errors
     }
   }, [orderId]);
 
@@ -166,7 +166,7 @@ export function CheckoutClient({
     const eth = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
     if (!eth) {
       setError(
-        'No injected Celo browser wallet found (MetaMask / MiniPay / Rabby). You can still pay via Nigerian Bank Transfer or paste a Celo tx hash below.',
+        'No browser wallet found (MetaMask / MiniPay / Rabby). Pay with Nigerian Bank Transfer or paste a Celo tx hash below.',
       );
       return;
     }
@@ -178,7 +178,6 @@ export function CheckoutClient({
       const from = accounts[0];
       if (!from) throw new Error('No wallet account authorized.');
 
-      // Ensure Celo Mainnet (42220 = 0xa4ec)
       const currentChain = (await eth.request({ method: 'eth_chainId' })) as string;
       if (currentChain.toLowerCase() !== '0xa4ec') {
         setWalletStatus('Switching to Celo Mainnet (42220)…');
@@ -224,13 +223,7 @@ export function CheckoutClient({
       );
       const txHash = (await eth.request({
         method: 'eth_sendTransaction',
-        params: [
-          {
-            from,
-            to: tokenCfg.address,
-            data: taggedCalldata,
-          },
-        ],
+        params: [{ from, to: tokenCfg.address, data: taggedCalldata }],
       })) as string;
 
       setWalletStatus('Confirming transaction on Celo Mainnet…');
@@ -262,9 +255,7 @@ export function CheckoutClient({
     setError(null);
     setBankBusy(true);
     try {
-      const res = await fetch(`/api/orders/${order.id}/switch-bank`, {
-        method: 'POST',
-      });
+      const res = await fetch(`/api/orders/${order.id}/switch-bank`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error ?? 'Could not create Nigerian virtual bank account');
@@ -300,43 +291,43 @@ export function CheckoutClient({
   const usdtDisplay = Number(BigInt(order.amountUsdtMinor)) / 1e6;
 
   return (
-    <div className={embedded ? 'p-4' : 'mx-auto max-w-xl px-4 py-8'}>
-      <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+    <div className={embedded ? 'p-4' : 'mx-auto max-w-xl px-4 py-10'}>
+      <div className="overflow-hidden rounded-[28px] border border-[var(--border)] bg-white shadow-sm">
         {/* Confirmation of Payee Header */}
-        <div className="border-b border-[var(--border)] bg-[var(--bg)]/80 px-5 py-4">
+        <div className="bg-[var(--forest)] px-6 py-5 text-white">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mint)]">
                 <ShieldCheck className="h-3.5 w-3.5" /> Confirmation of Payee
               </p>
-              <h1 className="mt-1 text-xl font-bold text-white">{shop.name}</h1>
-              <p className="mt-0.5 font-mono text-xs text-[var(--muted)]">
-                Locked Celo Wallet: <span className="text-white">{shortAddr(shop.payoutAddress)}</span>
+              <h1 className="mt-1 font-display text-2xl font-bold text-white">{shop.name}</h1>
+              <p className="mt-0.5 font-mono text-xs text-white/70">
+                Verified Celo Wallet: <span className="text-white">{shortAddr(shop.payoutAddress)}</span>
               </p>
             </div>
             <span
               className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-semibold uppercase ${
                 isPaid
-                  ? 'bg-[var(--accent-dim)] text-[var(--accent)]'
+                  ? 'bg-[var(--mint)] text-[var(--forest)]'
                   : order.status === 'awaiting_deposit'
-                    ? 'bg-[var(--warn)]/15 text-[var(--warn)]'
-                    : 'bg-white/10 text-white/80'
+                    ? 'bg-[var(--gold)] text-[var(--forest)]'
+                    : 'bg-white/15 text-white'
               }`}
             >
               {order.status.replace('_', ' ')}
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/10 px-4 py-3.5">
             <div>
-              <p className="text-xs text-[var(--muted)]">{order.description}</p>
-              <p className="font-mono text-[11px] text-[var(--muted)]">Ref #{order.reference}</p>
+              <p className="text-xs font-medium text-white/90">{order.description}</p>
+              <p className="font-mono text-[11px] text-white/60">Ref #{order.reference}</p>
             </div>
-            <div className="text-right">
-              <p className="font-mono text-xl font-bold text-white">
+            <div className="tnum text-right">
+              <p className="font-display text-2xl font-bold text-white">
                 ₦{ngnDisplay.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
               </p>
-              <p className="font-mono text-xs text-[var(--accent)]">
+              <p className="font-mono text-xs text-[var(--mint)]">
                 ≈ {usdtDisplay.toFixed(4)} USD₮ (Textile FX)
               </p>
             </div>
@@ -346,26 +337,27 @@ export function CheckoutClient({
         {/* Paid Receipt State */}
         {isPaid ? (
           <div className="space-y-4 p-6">
-            <div className="flex items-center gap-3 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] p-4">
-              <CheckCircle2 className="h-7 w-7 shrink-0 text-[var(--accent)]" />
+            <div className="flex items-center gap-3 rounded-2xl border border-[#b7e2d1] bg-[var(--brand-soft)] p-4">
+              <CheckCircle2 className="h-7 w-7 shrink-0 text-[var(--brand)]" />
               <div>
-                <h2 className="font-semibold text-white">Payment Verified on Celo Mainnet</h2>
-                <p className="text-xs text-[var(--accent)]">
-                  Settled to {shop.name} via {order.paymentMethod.replace('_', ' ')} · ERC-8021
-                  tagged
+                <h2 className="font-display text-base font-bold text-[var(--ink)]">
+                  Payment Verified on Celo Mainnet
+                </h2>
+                <p className="text-xs text-[var(--brand-hover)]">
+                  Settled to {shop.name} via {order.paymentMethod.replace('_', ' ')} · ERC-8021 tagged
                 </p>
               </div>
             </div>
 
-            <dl className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)]/60 p-4 font-mono text-xs">
+            <dl className="space-y-2 rounded-2xl bg-[var(--panel)] p-4 font-mono text-xs">
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Order Reference</dt>
-                <dd className="text-white">{order.reference}</dd>
+                <dd className="font-semibold text-[var(--ink)]">{order.reference}</dd>
               </div>
               {order.payerAddress && (
                 <div className="flex justify-between gap-2">
                   <dt className="text-[var(--muted)]">Payer Wallet</dt>
-                  <dd className="text-white">{shortAddr(order.payerAddress)}</dd>
+                  <dd className="text-[var(--ink)]">{shortAddr(order.payerAddress)}</dd>
                 </div>
               )}
               {order.txHash && (
@@ -376,7 +368,7 @@ export function CheckoutClient({
                       href={celoscanTxUrl(order.txHash)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
                     >
                       {shortAddr(order.txHash)} <ExternalLink className="h-3 w-3" />
                     </a>
@@ -392,14 +384,14 @@ export function CheckoutClient({
                   onClick={() =>
                     window.parent.postMessage({ type: 'TILLFX_CHECKOUT_CLOSE' }, '*')
                   }
-                  className="flex-1 cursor-pointer rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-black"
+                  className="flex-1 cursor-pointer rounded-full bg-[var(--forest)] px-5 py-3 text-sm font-semibold text-white hover:bg-[var(--brand)]"
                 >
                   Return to Storefront
                 </button>
               ) : (
                 <Link
                   href="/proof"
-                  className="flex-1 rounded-xl bg-[var(--accent)] px-4 py-2.5 text-center text-sm font-semibold text-black"
+                  className="flex-1 rounded-full bg-[var(--forest)] px-5 py-3 text-center text-sm font-semibold text-white hover:bg-[var(--brand)]"
                 >
                   View On-Chain Proof →
                 </Link>
@@ -407,36 +399,36 @@ export function CheckoutClient({
             </div>
           </div>
         ) : (
-          <div className="p-5">
+          <div className="p-6">
             {/* Payment Method Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab('wallet');
-                  setError(null);
-                }}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 font-semibold transition-colors ${
-                  tab === 'wallet'
-                    ? 'bg-[var(--surface)] text-[var(--accent)]'
-                    : 'text-[var(--muted)] hover:text-white'
-                }`}
-              >
-                <Wallet className="h-3.5 w-3.5" /> Celo Wallet
-              </button>
+            <div className="grid grid-cols-3 gap-1 rounded-full bg-[var(--panel)] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
                   setTab('bank');
                   setError(null);
                 }}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 font-semibold transition-colors ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 font-semibold transition-colors ${
                   tab === 'bank'
-                    ? 'bg-[var(--surface)] text-[var(--accent)]'
-                    : 'text-[var(--muted)] hover:text-white'
+                    ? 'bg-white text-[var(--ink)] shadow-xs'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                <Building2 className="h-3.5 w-3.5" /> Bank Transfer
+                <Building2 className="h-3.5 w-3.5 text-[var(--brand)]" /> Bank NGN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('wallet');
+                  setError(null);
+                }}
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 font-semibold transition-colors ${
+                  tab === 'wallet'
+                    ? 'bg-white text-[var(--ink)] shadow-xs'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                }`}
+              >
+                <Wallet className="h-3.5 w-3.5 text-[var(--brand)]" /> Celo Wallet
               </button>
               <button
                 type="button"
@@ -444,139 +436,47 @@ export function CheckoutClient({
                   setTab('x402');
                   setError(null);
                 }}
-                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2 font-semibold transition-colors ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 font-semibold transition-colors ${
                   tab === 'x402'
-                    ? 'bg-[var(--surface)] text-[var(--accent)]'
-                    : 'text-[var(--muted)] hover:text-white'
+                    ? 'bg-white text-[var(--ink)] shadow-xs'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                <Bot className="h-3.5 w-3.5" /> AI Agent x402
+                <Bot className="h-3.5 w-3.5 text-[var(--brand)]" /> AI x402
               </button>
             </div>
 
             {error && (
-              <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)]">
+              <div className="mt-4 flex items-start gap-2 rounded-2xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
-            {/* TAB 1: Celo Wallet (cNGN / USD₮ with ERC-8021 tag) */}
-            {tab === 'wallet' && (
-              <div className="mt-4 space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedToken('CNGN')}
-                    className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
-                      selectedToken === 'CNGN'
-                        ? 'border-[var(--accent)] bg-[var(--accent-dim)]'
-                        : 'border-[var(--border)] bg-[var(--bg)]/60 hover:border-[var(--muted)]'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-white">Pay with cNGN</p>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[var(--accent)]">
-                      {formatMinorUnits(order.amountNgnMinor)} cNGN
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-[var(--muted)]">
-                      Celo Native Naira
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSelectedToken('USDT')}
-                    className={`cursor-pointer rounded-xl border p-3 text-left transition-colors ${
-                      selectedToken === 'USDT'
-                        ? 'border-[var(--accent)] bg-[var(--accent-dim)]'
-                        : 'border-[var(--border)] bg-[var(--bg)]/60 hover:border-[var(--muted)]'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-white">Pay with USD₮</p>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[var(--accent)]">
-                      {formatMinorUnits(order.amountUsdtMinor)} USD₮
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-[var(--muted)]">
-                      Celo Tether USD
-                    </p>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={walletBusy}
-                  onClick={() => void handleWalletPay()}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
-                >
-                  {walletBusy ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> {walletStatus || 'Processing…'}
-                    </>
-                  ) : (
-                    <>
-                      <Wallet className="h-4 w-4" /> Pay{' '}
-                      {selectedToken === 'USDT'
-                        ? `${formatMinorUnits(order.amountUsdtMinor)} USD₮`
-                        : `${formatMinorUnits(order.amountNgnMinor)} cNGN`}{' '}
-                      (MetaMask / MiniPay)
-                    </>
-                  )}
-                </button>
-
-                <p className="text-center font-mono text-[11px] text-[var(--muted)]">
-                  Auto-attaches ERC-8021 tag <code className="text-white">{attributionTag}</code> on
-                  Celo Mainnet (42220)
-                </p>
-
-                <form
-                  onSubmit={handleManualConfirm}
-                  className="space-y-2 border-t border-[var(--border)] pt-3"
-                >
-                  <p className="text-[11px] text-[var(--muted)]">
-                    Paid from another wallet? Paste your Celo Mainnet tx hash to verify receipt:
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      value={manualTxHash}
-                      onChange={(e) => setManualTxHash(e.target.value)}
-                      placeholder="0x..."
-                      className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-white outline-none focus:border-[var(--accent)]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={manualBusy || !manualTxHash.trim().startsWith('0x')}
-                      className="cursor-pointer rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold text-white hover:border-[var(--accent)] disabled:opacity-40"
-                    >
-                      {manualBusy ? 'Verifying…' : 'Verify Tx'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {/* TAB 2: Direct Nigerian Bank Transfer (Switch celo:usdt) */}
+            {/* TAB 1: Direct Nigerian Bank Transfer (Switch celo:usdt) */}
             {tab === 'bank' && (
-              <div className="mt-4 space-y-4">
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 p-4 text-xs text-[var(--muted)]">
-                  Pay in Naira from <strong className="text-white">any Nigerian bank app</strong>{' '}
-                  (GTBank, Access, OPay, Kuda, Zenith). Switch converts NGN and settles{' '}
-                  <code className="text-[var(--accent)]">celo:usdt</code> directly into{' '}
-                  <strong className="text-white">{shop.name}&apos;s</strong> Celo treasury wallet.
+              <div className="mt-5 space-y-4">
+                <div className="rounded-2xl bg-[var(--panel)] p-4 text-xs leading-relaxed text-[var(--muted)]">
+                  Pay in Naira from <strong className="text-[var(--ink)]">any Nigerian bank app</strong>{' '}
+                  (GTBank, Access, OPay, Kuda, Zenith, Moniepoint). Switch settles{' '}
+                  <code className="font-mono font-semibold text-[var(--brand)]">celo:usdt</code>{' '}
+                  straight into <strong className="text-[var(--ink)]">{shop.name}&apos;s</strong>{' '}
+                  Celo treasury.
                 </div>
 
                 {onramp ? (
-                  <div className="space-y-3 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] p-4 text-xs">
+                  <div className="space-y-3 rounded-2xl border border-[#b7e2d1] bg-[var(--brand-soft)] p-4 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold uppercase tracking-wider text-[var(--accent)]">
+                      <span className="font-semibold uppercase tracking-wider text-[var(--brand-hover)]">
                         Transfer Exact Amount Below
                       </span>
                       <span className="font-mono text-[var(--muted)]">{onramp.reference}</span>
                     </div>
 
-                    <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 font-mono">
+                    <div className="space-y-2.5 rounded-xl border border-[var(--border)] bg-white p-4 font-mono">
                       <div className="flex items-center justify-between">
                         <span className="text-[var(--muted)]">Bank Name</span>
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-[var(--ink)]">
                           {onramp.bankName || 'Virtual Settlement Bank'}
                         </span>
                       </div>
@@ -585,29 +485,29 @@ export function CheckoutClient({
                         <button
                           type="button"
                           onClick={() => copyText('acct', onramp.accountNumber)}
-                          className="flex cursor-pointer items-center gap-1.5 text-sm font-bold text-[var(--accent)]"
+                          className="tnum inline-flex cursor-pointer items-center gap-1.5 text-sm font-bold text-[var(--brand)]"
                         >
                           {onramp.accountNumber}
                           <Copy className="h-3.5 w-3.5" />
-                          {copiedKey === 'acct' && <span className="text-[10px]">Copied</span>}
+                          {copiedKey === 'acct' && <span className="text-[10px]">Copied!</span>}
                         </button>
                       </div>
                       {onramp.accountName && (
                         <div className="flex items-center justify-between">
                           <span className="text-[var(--muted)]">Account Name</span>
-                          <span className="text-white">{onramp.accountName}</span>
+                          <span className="text-[var(--ink)]">{onramp.accountName}</span>
                         </div>
                       )}
-                      <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
+                      <div className="flex items-center justify-between border-t border-[var(--border)] pt-2.5">
                         <span className="text-[var(--muted)]">Amount to Send</span>
-                        <span className="text-sm font-bold text-white">
+                        <span className="tnum text-sm font-bold text-[var(--ink)]">
                           ₦{onramp.amountNgn.toLocaleString('en-NG')}
                         </span>
                       </div>
                       {onramp.expectedUsdt && (
                         <div className="flex items-center justify-between">
                           <span className="text-[var(--muted)]">Merchant Receives</span>
-                          <span className="text-[var(--accent)]">
+                          <span className="tnum font-semibold text-[var(--brand)]">
                             {onramp.expectedUsdt} USD₮ (Celo)
                           </span>
                         </div>
@@ -625,12 +525,11 @@ export function CheckoutClient({
                     type="button"
                     disabled={bankBusy}
                     onClick={() => void handleGenerateBankAccount()}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--forest)] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
                   >
                     {bankBusy ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" /> Generating Virtual Bank
-                        Account…
+                        <Loader2 className="h-4 w-4 animate-spin" /> Generating Virtual Bank Account…
                       </>
                     ) : (
                       <>
@@ -643,52 +542,141 @@ export function CheckoutClient({
               </div>
             )}
 
-            {/* TAB 3: AI Agent x402 (x402.celo.org) */}
-            {tab === 'x402' && (
-              <div className="mt-4 space-y-3 text-xs">
-                <p className="text-[var(--muted)]">
-                  Autonomous AI agents pay this order over HTTP <code className="text-white">402</code>{' '}
-                  via Celo&apos;s hosted facilitator (<code className="text-white">api.x402.celo.org</code>)
-                  in either <strong className="text-white">cNGN (Permit2)</strong> or{' '}
-                  <strong className="text-white">USD₮ (EIP-3009)</strong>.
+            {/* TAB 2: Celo Wallet (cNGN / USD₮ with ERC-8021 tag) */}
+            {tab === 'wallet' && (
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedToken('CNGN')}
+                    className={`cursor-pointer rounded-2xl border p-3.5 text-left transition-colors ${
+                      selectedToken === 'CNGN'
+                        ? 'border-[var(--brand)] bg-[var(--brand-soft)]/70'
+                        : 'border-[var(--border)] bg-[var(--panel)]/40 hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[var(--ink)]">Pay with cNGN</p>
+                    <p className="tnum mt-1 font-mono text-sm font-bold text-[var(--brand)]">
+                      {formatMinorUnits(order.amountNgnMinor)} cNGN
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-[var(--muted)]">
+                      Celo Native Naira
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedToken('USDT')}
+                    className={`cursor-pointer rounded-2xl border p-3.5 text-left transition-colors ${
+                      selectedToken === 'USDT'
+                        ? 'border-[var(--brand)] bg-[var(--brand-soft)]/70'
+                        : 'border-[var(--border)] bg-[var(--panel)]/40 hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-[var(--ink)]">Pay with USD₮</p>
+                    <p className="tnum mt-1 font-mono text-sm font-bold text-[var(--brand)]">
+                      {formatMinorUnits(order.amountUsdtMinor)} USD₮
+                    </p>
+                    <p className="mt-0.5 font-mono text-[10px] text-[var(--muted)]">
+                      Celo Tether USD
+                    </p>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={walletBusy}
+                  onClick={() => void handleWalletPay()}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--forest)] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
+                >
+                  {walletBusy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> {walletStatus || 'Processing…'}
+                    </>
+                  ) : (
+                    <>
+                      <Wallet className="h-4 w-4" /> Pay{' '}
+                      {selectedToken === 'USDT'
+                        ? `${formatMinorUnits(order.amountUsdtMinor)} USD₮`
+                        : `${formatMinorUnits(order.amountNgnMinor)} cNGN`}{' '}
+                      (MetaMask / MiniPay)
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center font-mono text-[11px] text-[var(--muted)]">
+                  Auto-attaches ERC-8021 tag{' '}
+                  <code className="font-semibold text-[var(--ink)]">{attributionTag}</code> on Celo
+                  Mainnet
                 </p>
 
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono">
+                <form
+                  onSubmit={handleManualConfirm}
+                  className="space-y-2 border-t border-[var(--border)] pt-4"
+                >
+                  <p className="text-[11px] text-[var(--muted)]">
+                    Paid from a mobile wallet? Paste your Celo Mainnet tx hash to verify receipt:
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      value={manualTxHash}
+                      onChange={(e) => setManualTxHash(e.target.value)}
+                      placeholder="0x..."
+                      className="flex-1 rounded-xl border border-[var(--border-strong)] bg-white px-3 py-2 font-mono text-xs text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={manualBusy || !manualTxHash.trim().startsWith('0x')}
+                      className="cursor-pointer rounded-xl border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)] disabled:opacity-40"
+                    >
+                      {manualBusy ? 'Verifying…' : 'Verify Tx'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* TAB 3: AI Agent x402 (x402.celo.org) */}
+            {tab === 'x402' && (
+              <div className="mt-5 space-y-3 text-xs">
+                <p className="leading-relaxed text-[var(--muted)]">
+                  Autonomous AI agents settle this order over HTTP <code className="text-[var(--ink)]">402</code>{' '}
+                  via <code className="text-[var(--ink)]">api.x402.celo.org</code> in{' '}
+                  <strong className="text-[var(--ink)]">cNGN (Permit2)</strong> or{' '}
+                  <strong className="text-[var(--ink)]">USD₮ (EIP-3009)</strong>.
+                </p>
+
+                <div className="rounded-2xl bg-[var(--panel)] p-3.5 font-mono">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] uppercase text-[var(--muted)]">
+                    <span className="text-[10px] font-semibold uppercase text-[var(--muted)]">
                       x402 Payment Endpoint
                     </span>
                     <button
                       type="button"
                       onClick={() => copyText('x402url', x402Url)}
-                      className="flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                      className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
                     >
                       <Copy className="h-3 w-3" /> {copiedKey === 'x402url' ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <p className="mt-1 break-all text-white">{x402Url}</p>
+                  <p className="mt-1 break-all text-[var(--ink)]">{x402Url}</p>
                 </div>
 
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[11px] text-white/90">
+                <div className="rounded-2xl bg-[var(--forest)] p-3.5 font-mono text-[11px] text-white">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase text-[var(--muted)]">
-                      Run Demo AI Buyer Agent
+                    <span className="text-[10px] uppercase text-white/60">
+                      Run Standalone AI Buyer Agent
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        copyText(
-                          'x402cmd',
-                          `pnpm --filter tillfx-web exec tsx ../scripts/demo-x402-buyer.ts ${x402Url}`,
-                        )
-                      }
-                      className="flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                      onClick={() => copyText('x402cmd', `pnpm x402:buy ${x402Url}`)}
+                      className="inline-flex cursor-pointer items-center gap-1 text-[var(--mint)] hover:underline"
                     >
                       <Copy className="h-3 w-3" /> {copiedKey === 'x402cmd' ? 'Copied!' : 'Copy'}
                     </button>
                   </div>
-                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap text-[var(--accent)]">
-                    {`pnpm --filter tillfx-web exec tsx ../scripts/demo-x402-buyer.ts ${x402Url}`}
+                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap text-[var(--mint)]">
+                    {`pnpm x402:buy ${x402Url}`}
                   </pre>
                 </div>
 
@@ -696,14 +684,14 @@ export function CheckoutClient({
                   type="button"
                   disabled={x402Loading}
                   onClick={() => void handleInspectX402()}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-4 py-2.5 text-xs font-semibold text-[var(--accent)] hover:opacity-90 disabled:opacity-50"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--brand-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--brand)] hover:bg-[#d6eee5] disabled:opacity-50"
                 >
                   <Bot className="h-4 w-4" />
                   {x402Loading ? 'Requesting HTTP 402 Challenge…' : 'Inspect Live HTTP 402 Challenge'}
                 </button>
 
                 {x402Challenge !== null && (
-                  <pre className="max-h-56 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[10px] text-white/90">
+                  <pre className="max-h-56 overflow-auto rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3.5 font-mono text-[10px] text-[var(--ink)]">
                     {JSON.stringify(x402Challenge, null, 2)}
                   </pre>
                 )}
