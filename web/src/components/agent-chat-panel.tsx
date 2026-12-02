@@ -9,14 +9,17 @@ import {
   ArrowUp,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Clock,
   Copy,
   ExternalLink,
+  History,
   Loader2,
   Paperclip,
+  Plus,
   QrCode,
-  RotateCcw,
   ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { AgentActionPayload } from '@/app/api/agent/chat/route';
@@ -57,7 +60,33 @@ interface DepositStatusState {
   error?: string;
 }
 
-const STORAGE_KEY = 'tillfx_agent_chat_v1';
+interface SavedChatThread {
+  id: string;
+  title: string;
+  updatedAt: number;
+  messages: ChatMessage[];
+  createdAtMap: Record<string, number>;
+  swapStates: Record<string, SwapReceiptState>;
+  withdrawStates: Record<string, WithdrawReceiptState>;
+  depositStates: Record<string, DepositStatusState>;
+}
+
+const THREADS_STORAGE_KEY = 'tillfx_agent_threads_v1';
+const ACTIVE_THREAD_KEY = 'tillfx_agent_active_thread_v1';
+
+function formatRelativeTime(ts: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function makeThreadTitle(msgs: ChatMessage[]): string {
+  const firstUser = msgs.find((m) => m.role === 'user')?.content?.trim() ?? 'New chat';
+  const firstLine = firstUser.split('\n')[0] || 'New chat';
+  return firstLine.length > 42 ? `${firstLine.slice(0, 42)}…` : firstLine;
+}
 
 const SUGGESTION_PILLS = [
   { label: 'Deposit ₦15,000 to cNGN', prompt: 'Deposit ₦15,000 into my wallet and convert to cNGN' },
@@ -109,17 +138,12 @@ export function AgentChatPanel({
   shopId?: string;
   onExecuted?: () => void;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY);
-      if (!saved) return [];
-      const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [threads, setThreads] = useState<SavedChatThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<{ name: string; text: string } | null>(null);
   const [sending, setSending] = useState(false);
@@ -132,18 +156,125 @@ export function AgentChatPanel({
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const historyRef = useRef<HTMLDivElement | null>(null);
 
+  // Hydration-safe load of saved chat threads from localStorage
   useEffect(() => {
     try {
-      if (messages.length === 0) {
-        window.sessionStorage.removeItem(STORAGE_KEY);
-      } else {
-        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-24)));
+      const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
+      const parsed: SavedChatThread[] = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setThreads(parsed);
+        const savedActiveId = window.sessionStorage.getItem(ACTIVE_THREAD_KEY);
+        const match = savedActiveId ? parsed.find((t) => t.id === savedActiveId) : null;
+        if (match) {
+          setActiveThreadId(match.id);
+          setMessages(match.messages);
+          setCreatedAtMap(match.createdAtMap ?? {});
+          setSwapStates(match.swapStates ?? {});
+          setWithdrawStates(match.withdrawStates ?? {});
+          setDepositStates(match.depositStates ?? {});
+        }
       }
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
+    } finally {
+      setHydrated(true);
     }
-  }, [messages]);
+  }, []);
+
+  // Auto-save active conversation into persistent thread list
+  useEffect(() => {
+    if (!hydrated || messages.length === 0) return;
+    const tid = activeThreadId ?? `thr_${Date.now()}`;
+    if (!activeThreadId) {
+      setActiveThreadId(tid);
+    }
+    const updatedThread: SavedChatThread = {
+      id: tid,
+      title: makeThreadTitle(messages),
+      updatedAt: Date.now(),
+      messages: messages.slice(-40),
+      createdAtMap,
+      swapStates,
+      withdrawStates,
+      depositStates,
+    };
+    setThreads((prev) => {
+      const next = [updatedThread, ...prev.filter((t) => t.id !== tid)].slice(0, 20);
+      try {
+        window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(next));
+        window.sessionStorage.setItem(ACTIVE_THREAD_KEY, tid);
+      } catch {
+        // Ignore quota errors
+      }
+      return next;
+    });
+  }, [hydrated, activeThreadId, messages, createdAtMap, swapStates, withdrawStates, depositStates]);
+
+  // Close Recent chats popover on outside click / Escape
+  useEffect(() => {
+    if (!historyOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setHistoryOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [historyOpen]);
+
+  function startNewChat() {
+    setActiveThreadId(null);
+    setMessages([]);
+    setCreatedAtMap({});
+    setSwapStates({});
+    setWithdrawStates({});
+    setDepositStates({});
+    setHistoryOpen(false);
+    try {
+      window.sessionStorage.removeItem(ACTIVE_THREAD_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+
+  function openSavedThread(thread: SavedChatThread) {
+    setActiveThreadId(thread.id);
+    setMessages(thread.messages);
+    setCreatedAtMap(thread.createdAtMap ?? {});
+    setSwapStates(thread.swapStates ?? {});
+    setWithdrawStates(thread.withdrawStates ?? {});
+    setDepositStates(thread.depositStates ?? {});
+    setHistoryOpen(false);
+    try {
+      window.sessionStorage.setItem(ACTIVE_THREAD_KEY, thread.id);
+    } catch {
+      // Ignore
+    }
+  }
+
+  function deleteSavedThread(id: string) {
+    setThreads((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      try {
+        window.localStorage.setItem(THREADS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+    if (activeThreadId === id) {
+      startNewChat();
+    }
+  }
 
   async function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -444,28 +575,36 @@ export function AgentChatPanel({
             )}
           </div>
 
-          {/* Account & Amounts */}
-          <div className="mt-4 space-y-2.5 border-t border-[#f0f2f1] pt-4 text-[13px]">
-            <div className="flex items-baseline justify-between gap-3">
-              <div>
-                <p className="font-semibold text-[var(--ink)]">{action.bankName}</p>
-                <p className="text-xs text-[#6d7774]">
-                  {action.accountName ?? 'TillFX Virtual Account'}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="tnum font-semibold text-[var(--ink)]">
-                  ₦{action.amountNgn.toLocaleString('en-NG')}
-                </p>
-                {action.expectedUsdt && (
-                  <p className="tnum font-mono text-xs text-[#6d7774]">
-                    {action.expectedUsdt.toFixed(2)} USDT
-                  </p>
-                )}
-              </div>
+          {/* Account & Amounts — Hide account details with clear safety notice when cancelled */}
+          {cancelled ? (
+            <div className="mt-4 border-t border-[#f0f2f1] pt-3.5 text-[13px] leading-relaxed text-[#525c59]">
+              You closed this deposit for{' '}
+              <strong className="font-semibold text-[var(--ink)]">
+                ₦{action.amountNgn.toLocaleString('en-NG')}
+              </strong>
+              . Please do not send money to its account.
             </div>
+          ) : (
+            <div className="mt-4 space-y-2.5 border-t border-[#f0f2f1] pt-4 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-[var(--ink)]">{action.bankName}</p>
+                  <p className="text-xs text-[#6d7774]">
+                    {action.accountName ?? 'TillFX Virtual Account'}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="tnum font-semibold text-[var(--ink)]">
+                    ₦{action.amountNgn.toLocaleString('en-NG')}
+                  </p>
+                  {action.expectedUsdt && (
+                    <p className="tnum font-mono text-xs text-[#6d7774]">
+                      {action.expectedUsdt.toFixed(2)} USDT
+                    </p>
+                  )}
+                </div>
+              </div>
 
-            {!cancelled && (
               <div className="flex items-center justify-between rounded-xl bg-[#f7f9f8] px-3.5 py-2.5">
                 <div>
                   <p className="text-[11px] text-[#737e7a]">Account number</p>
@@ -489,17 +628,17 @@ export function AgentChatPanel({
                   )}
                 </button>
               </div>
-            )}
 
-            {action.convertToCngn && action.expectedCngn && !cancelled && (
-              <div className="flex items-center justify-between border-t border-[#f0f2f1] pt-2.5 text-xs">
-                <span className="text-[#6d7774]">Est. after Textile FX → cNGN</span>
-                <span className="tnum font-mono font-semibold text-[var(--brand)]">
-                  ≈ ₦{action.expectedCngn.toLocaleString('en-NG')} cNGN
-                </span>
-              </div>
-            )}
-          </div>
+              {action.convertToCngn && action.expectedCngn && (
+                <div className="flex items-center justify-between border-t border-[#f0f2f1] pt-2.5 text-xs">
+                  <span className="text-[#6d7774]">Est. after Textile FX → cNGN</span>
+                  <span className="tnum font-mono font-semibold text-[var(--brand)]">
+                    ≈ ₦{action.expectedCngn.toLocaleString('en-NG')} cNGN
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
           {st?.error && (
             <p className="mt-2.5 text-xs text-[var(--danger)]">{st.error}</p>
@@ -970,31 +1109,108 @@ export function AgentChatPanel({
     </form>
   );
 
+  const historyPopover = threads.length > 0 && (
+    <div ref={historyRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setHistoryOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={historyOpen}
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e6eae8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525c59] shadow-2xs transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+      >
+        <History className="h-3.5 w-3.5" />
+        <span>Recent chats ({threads.length})</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 text-[#8a9490] transition-transform ${historyOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {historyOpen && (
+        <div
+          role="menu"
+          className="absolute right-0 z-30 mt-2 w-72 overflow-hidden rounded-2xl border border-[#eaeceb] bg-white p-1.5 shadow-[0_14px_38px_rgba(17,21,20,0.12)]"
+        >
+          <div className="flex items-center justify-between px-3 py-2">
+            <span className="text-[11.5px] font-semibold text-[#6d7774]">Recent chats</span>
+            <button
+              type="button"
+              onClick={startNewChat}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11.5px] font-semibold text-[var(--ink)] hover:bg-[#f4f6f5]"
+            >
+              <Plus className="h-3 w-3" /> New
+            </button>
+          </div>
+          <div className="max-h-64 space-y-0.5 overflow-y-auto">
+            {threads.map((thr) => {
+              const active = thr.id === activeThreadId;
+              return (
+                <div
+                  key={thr.id}
+                  className={`group flex items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors ${
+                    active ? 'bg-[#f1f3f2]' : 'hover:bg-[#f6f7f6]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openSavedThread(thr)}
+                    className="min-w-0 flex-1 cursor-pointer text-left"
+                  >
+                    <p className="truncate text-[13px] font-medium text-[var(--ink)]">{thr.title}</p>
+                    <p className="text-[11px] text-[#737e7a]">
+                      {formatRelativeTime(thr.updatedAt)}
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteSavedThread(thr.id);
+                    }}
+                    title="Delete chat"
+                    aria-label="Delete chat"
+                    className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-lg text-[#9aa3a0] opacity-0 transition-all hover:bg-white hover:text-[var(--danger)] group-hover:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   // EMPTY STATE — Calm, open-canvas centered layout (no heavy box!)
   if (messages.length === 0) {
     return (
-      <div className="flex min-h-[64vh] flex-col items-center justify-center py-6">
-        <div className="w-full max-w-[600px] text-center">
-          <h2 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] sm:text-[32px]">
-            What would you like to do?
-          </h2>
-          <p className="mt-1.5 text-[14.5px] text-[#6d7774]">
-            Type it the way you would say it.
-          </p>
+      <div className="flex min-h-[62vh] flex-col">
+        {threads.length > 0 && (
+          <div className="flex justify-end pb-2">{historyPopover}</div>
+        )}
+        <div className="flex flex-1 flex-col items-center justify-center py-6">
+          <div className="w-full max-w-[600px] text-center">
+            <h2 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] sm:text-[32px]">
+              What would you like to do?
+            </h2>
+            <p className="mt-1.5 text-[14.5px] text-[#6d7774]">
+              Type it the way you would say it.
+            </p>
 
-          <div className="mt-7">{composer}</div>
+            <div className="mt-7">{composer}</div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-            {SUGGESTION_PILLS.map((pill) => (
-              <button
-                key={pill.label}
-                type="button"
-                onClick={() => void sendPrompt(pill.prompt)}
-                className="cursor-pointer rounded-full border border-[#e6eae8] bg-white px-4 py-2 text-[13px] font-medium text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.03)] transition-all hover:border-[#cfd6d3] hover:shadow-[0_3px_10px_rgba(17,21,20,0.05)]"
-              >
-                {pill.label}
-              </button>
-            ))}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {SUGGESTION_PILLS.map((pill) => (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={() => void sendPrompt(pill.prompt)}
+                  className="cursor-pointer rounded-full border border-[#e6eae8] bg-white px-4 py-2 text-[13px] font-medium text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.03)] transition-all hover:border-[#cfd6d3] hover:shadow-[0_3px_10px_rgba(17,21,20,0.05)]"
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -1004,19 +1220,14 @@ export function AgentChatPanel({
   // ACTIVE CONVERSATION — Open canvas stream + sticky pill composer
   return (
     <div className="flex min-h-[68vh] flex-col">
-      <div className="flex justify-end pb-3">
+      <div className="flex items-center justify-end gap-2 pb-3">
+        {historyPopover}
         <button
           type="button"
-          onClick={() => {
-            setMessages([]);
-            setSwapStates({});
-            setWithdrawStates({});
-            setDepositStates({});
-            setCreatedAtMap({});
-          }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e6eae8] bg-white px-3 py-1 text-xs font-medium text-[#525c59] shadow-2xs transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+          onClick={startNewChat}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e6eae8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525c59] shadow-2xs transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
         >
-          <RotateCcw className="h-3 w-3" /> New chat
+          <Plus className="h-3.5 w-3.5" /> New chat
         </button>
       </div>
 
