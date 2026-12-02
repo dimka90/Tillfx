@@ -169,7 +169,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => openAuthModal('/dashboard')}
-              className="w-full cursor-pointer rounded-xl bg-[var(--brand)] py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
+              className="w-full cursor-pointer rounded-xl bg-[var(--ink)] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
             >
               Sign in
             </button>

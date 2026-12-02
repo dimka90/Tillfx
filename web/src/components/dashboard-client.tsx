@@ -709,7 +709,7 @@ export function DashboardClient({
                         <label htmlFor="cap-usdt" className="block text-xs font-medium text-[#525c59]">
                           Weekly USDT cap
                         </label>
-                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/8">
                           <span className="font-mono text-sm text-[#737e7a]">$</span>
                           <input
                             id="cap-usdt"
@@ -727,7 +727,7 @@ export function DashboardClient({
                         <label htmlFor="cap-cngn" className="block text-xs font-medium text-[#525c59]">
                           Weekly cNGN cap
                         </label>
-                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/8">
                           <span className="font-mono text-sm text-[#737e7a]">₦</span>
                           <input
                             id="cap-cngn"
@@ -745,7 +745,7 @@ export function DashboardClient({
                         <label htmlFor="cap-days" className="block text-xs font-medium text-[#525c59]">
                           Expires in
                         </label>
-                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                        <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3 transition-all focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/8">
                           <input
                             id="cap-days"
                             type="number"
@@ -763,7 +763,7 @@ export function DashboardClient({
                     <button
                       type="submit"
                       disabled={busy === 'grant-session'}
-                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
                     >
                       <KeyRound className="h-4 w-4" />
                       {busy === 'grant-session' ? 'Granting session key…' : 'Grant spending session key'}
@@ -881,7 +881,7 @@ export function DashboardClient({
                     <button
                       type="button"
                       onClick={() => setShowNewShopForm((v) => !v)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#eef8f3] px-3.5 py-2 text-xs font-semibold text-[var(--brand-hover)] transition-colors hover:bg-[#dff2e9]"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#eff2f0] px-3.5 py-2 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[#e3e7e5]"
                     >
                       {showNewShopForm ? (
                         <>
@@ -906,7 +906,7 @@ export function DashboardClient({
                           onClick={() => setSelectedShopId(shop.id)}
                           className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-4 transition-all ${
                             selected
-                              ? 'border-[#d3eadf] bg-[#f4fbf7]'
+                              ? 'border-[#d4dad7] bg-[#f7f9f8]'
                               : 'border-[#eff2f0] bg-[#fafbfa] hover:border-[#d5dcd8]'
                           }`}
                         >
@@ -914,7 +914,7 @@ export function DashboardClient({
                             <span
                               className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                                 selected
-                                  ? 'bg-[var(--brand)] text-white'
+                                  ? 'bg-[var(--ink)] text-white'
                                   : 'bg-[#edf1ef] text-[#525c59]'
                               }`}
                             >
@@ -979,7 +979,7 @@ export function DashboardClient({
                           value={shopName}
                           onChange={(e) => setShopName(e.target.value)}
                           placeholder="e.g. Lagos Craft Roasters"
-                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] transition-all outline-none focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/8"
                         />
                       </div>
                       <div>
@@ -992,7 +992,7 @@ export function DashboardClient({
                           value={shopPayout}
                           onChange={(e) => setShopPayout(e.target.value)}
                           placeholder="0x..."
-                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] transition-all outline-none focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/8"
                         />
                       </div>
                     </div>
@@ -1030,7 +1030,7 @@ export function DashboardClient({
                     <button
                       type="submit"
                       disabled={busy === 'create-shop'}
-                      className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                      className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
                     >
                       <Plus className="h-4 w-4" />
                       {busy === 'create-shop' ? 'Registering on Celo…' : 'Register shop on-chain'}
@@ -1074,7 +1074,7 @@ export function DashboardClient({
                             value={supName}
                             onChange={(e) => setSupName(e.target.value)}
                             placeholder="e.g. Kano Beans Ltd"
-                            className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+                            className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] transition-all outline-none focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/8"
                           />
                         </div>
 
@@ -1082,7 +1082,7 @@ export function DashboardClient({
                           <label htmlFor="sup-cap" className="block text-xs font-medium text-[#525c59]">
                             Auto-pay limit (cNGN)
                           </label>
-                          <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3.5 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                          <div className="mt-1.5 flex items-center rounded-xl border border-[#e0e4e2] bg-white px-3.5 transition-all focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/8">
                             <span className="font-mono text-sm text-[#737e7a]">₦</span>
                             <input
                               id="sup-cap"
@@ -1108,14 +1108,14 @@ export function DashboardClient({
                           value={supWallet}
                           onChange={(e) => setSupWallet(e.target.value)}
                           placeholder="0x..."
-                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+                          className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-xs text-[var(--ink)] transition-all outline-none focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/8"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={busy === 'add-supplier'}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
                       >
                         <Lock className="h-4 w-4" />
                         {busy === 'add-supplier'
@@ -1157,7 +1157,7 @@ export function DashboardClient({
                             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#eff2f0] pt-3 text-xs">
                               <Link
                                 href={`/bill/${sup.billToken}`}
-                                className="inline-flex items-center gap-1 rounded-xl bg-[var(--brand)] px-3.5 py-1.5 font-semibold text-white hover:bg-[var(--brand-hover)]"
+                                className="inline-flex items-center gap-1 rounded-xl bg-[var(--ink)] px-3.5 py-1.5 font-semibold text-white hover:bg-[#232a27]"
                               >
                                 Open Bill Portal <ExternalLink className="h-3 w-3" />
                               </Link>
@@ -1169,9 +1169,9 @@ export function DashboardClient({
                                     `${typeof window !== 'undefined' ? window.location.origin : ''}/bill/${sup.billToken}`,
                                   )
                                 }
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#e0e4e2] bg-white px-3 py-1.5 font-medium text-[var(--ink)] hover:border-[var(--brand)]"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#e0e4e2] bg-white px-3 py-1.5 font-medium text-[var(--ink)] hover:border-[var(--ink)]"
                               >
-                                <Copy className="h-3.5 w-3.5 text-[var(--brand)]" />
+                                <Copy className="h-3.5 w-3.5 text-[#737e7a]" />
                                 {copiedKey === sup.id ? 'Copied' : 'Copy link'}
                               </button>
                               <button

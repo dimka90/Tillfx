@@ -461,7 +461,7 @@ export function SwitchCashoutPanel({
                 type="button"
                 disabled={busy === 'status'}
                 onClick={() => void handleCheckDepositStatus()}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
               >
                 {busy === 'status' ? (
                   <>
@@ -495,7 +495,7 @@ export function SwitchCashoutPanel({
                             onClick={() => setDepositNgn(preset)}
                             className={`tnum cursor-pointer rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition-all ${
                               active
-                                ? 'bg-[#eef8f3] text-[var(--brand-hover)] ring-1 ring-[var(--brand)]/40'
+                                ? 'bg-[var(--ink)] text-white'
                                 : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -572,7 +572,7 @@ export function SwitchCashoutPanel({
               <button
                 type="submit"
                 disabled={busy === 'deposit' || depositNgnNum < 1000}
-                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.22)] transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-all hover:bg-[#232a27] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
               >
                 {busy === 'deposit' ? (
                   <>
@@ -693,7 +693,7 @@ export function SwitchCashoutPanel({
                             onClick={() => setAmountUsdt(preset)}
                             className={`tnum cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-all ${
                               active
-                                ? 'bg-[#eef8f3] text-[var(--brand-hover)] ring-1 ring-[var(--brand)]/40'
+                                ? 'bg-[var(--ink)] text-white'
                                 : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
                             }`}
                           >
@@ -765,7 +765,7 @@ export function SwitchCashoutPanel({
                   <label htmlFor="bank-combobox" className="block text-xs font-medium text-[#525c59]">
                     Bank
                   </label>
-                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 transition-all focus-within:border-[var(--ink)] focus-within:ring-2 focus-within:ring-[var(--ink)]/8">
                     <Building2 className="h-4 w-4 shrink-0 text-[#8a9490]" />
                     <input
                       id="bank-combobox"
@@ -874,7 +874,7 @@ export function SwitchCashoutPanel({
                       }
                     }}
                     placeholder="10-digit NUBAN"
-                    className="tnum mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-sm tracking-wider text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+                    className="tnum mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-sm tracking-wider text-[var(--ink)] transition-all outline-none focus:border-[var(--ink)] focus:ring-2 focus:ring-[var(--ink)]/8"
                   />
                 </div>
               </div>
@@ -922,7 +922,7 @@ export function SwitchCashoutPanel({
               <button
                 type="submit"
                 disabled={busy === 'withdraw' || !selectedBank || !accountName || withdrawUsdtNum <= 0}
-                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.22)] transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-all hover:bg-[#232a27] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
               >
                 {busy === 'withdraw' ? (
                   <>
