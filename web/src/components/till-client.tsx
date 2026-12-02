@@ -1,18 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowDownLeft,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Copy,
   ExternalLink,
   QrCode,
   RefreshCw,
+  Store,
 } from 'lucide-react';
 import { celoscanTxUrl, formatMinorUnits } from '@/lib/celo';
 
@@ -38,13 +43,26 @@ interface OrderRecord {
   createdAt: string;
 }
 
-const PRESETS = [1500, 5000, 15000, 50000];
+const PRESETS = [
+  { value: 1500, label: '₦1.5k' },
+  { value: 5000, label: '₦5k' },
+  { value: 15000, label: '₦15k' },
+  { value: 50000, label: '₦50k' },
+];
+
+function formatUsdt2(minor: string): string {
+  const n = Number(formatMinorUnits(minor));
+  if (!Number.isFinite(n)) return '$0.00';
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 export function TillClient() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string>('demo-roasters');
+  const [shopMenuOpen, setShopMenuOpen] = useState(false);
   const [amountNgn, setAmountNgn] = useState<string>('1500');
   const [description, setDescription] = useState<string>('Counter sale');
+  const [ngnPerUsdt, setNgnPerUsdt] = useState<number | null>(null);
 
   const [activeOrder, setActiveOrder] = useState<OrderRecord | null>(null);
   const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string>('');
@@ -56,12 +74,17 @@ export function TillClient() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const shopMenuRef = useRef<HTMLDivElement | null>(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [shopsRes, ordersRes] = await Promise.all([
+      const [shopsRes, ordersRes, fxRes] = await Promise.all([
         fetch('/api/shops').then((r) => r.json()),
         fetch('/api/orders').then((r) => r.json()),
+        fetch('/api/fx/preview?direction=cngn_to_usdt&amount=1500')
+          .then((r) => r.json())
+          .catch(() => null),
       ]);
       const list: Shop[] = shopsRes.shops ?? [];
       setShops(list);
@@ -71,6 +94,9 @@ export function TillClient() {
         );
       }
       setOrders((ordersRes.orders ?? []).slice(0, 8));
+      if (fxRes?.ngnPerUsdt) {
+        setNgnPerUsdt(Number(fxRes.ngnPerUsdt));
+      }
     } catch {
       // keep existing state on transient error
     } finally {
@@ -81,6 +107,17 @@ export function TillClient() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!shopMenuOpen) return;
+    function onDown(e: MouseEvent) {
+      if (shopMenuRef.current && !shopMenuRef.current.contains(e.target as Node)) {
+        setShopMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [shopMenuOpen]);
 
   useEffect(() => {
     if (!activeOrder || activeOrder.status === 'paid' || activeOrder.status === 'swept') {
@@ -148,21 +185,75 @@ export function TillClient() {
 
   const activePaid = activeOrder?.status === 'paid' || activeOrder?.status === 'swept';
   const numericAmount = Number(amountNgn) > 0 ? Number(amountNgn) : 0;
+  const activeShop = shops.find((s) => s.slug === selectedSlug) ?? shops[0] ?? null;
+  const estimatedUsdt =
+    ngnPerUsdt && numericAmount > 0 ? numericAmount / ngnPerUsdt : null;
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
-          Checkout
-        </h1>
-        <p className="mt-1 text-[13.5px] text-[#6d7774]">
-          Ring up a sale and share a live QR code or pay link.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+            Checkout
+          </h1>
+          <p className="mt-1 text-[13.5px] text-[#6d7774]">
+            Ring up a sale and share a live QR code or payment link.
+          </p>
+        </div>
+
+        {/* Clean custom shop pill (dropdown only when user has 2+ shops) */}
+        <div ref={shopMenuRef} className="relative">
+          {shops.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShopMenuOpen((v) => !v)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e4e8e6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] shadow-[0_1px_3px_rgba(17,21,20,0.04)] transition-colors hover:border-[var(--brand)]"
+              >
+                <Store className="h-3.5 w-3.5 text-[var(--brand)]" />
+                <span>{activeShop?.name ?? 'Select shop'}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[#737e7a] transition-transform ${shopMenuOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {shopMenuOpen && (
+                <div className="absolute right-0 top-full z-30 mt-1.5 w-52 rounded-2xl border border-[#e2e7e4] bg-white p-1.5 shadow-[0_14px_38px_rgba(17,21,20,0.12)]">
+                  {shops.map((s) => {
+                    const selected = s.slug === selectedSlug;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedSlug(s.slug);
+                          setShopMenuOpen(false);
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                          selected
+                            ? 'bg-[#eef8f3] font-semibold text-[var(--brand-hover)]'
+                            : 'text-[var(--ink)] hover:bg-[#f6f7f6]'
+                        }`}
+                      >
+                        <span className="truncate">{s.name}</span>
+                        {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e6eae8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525c59]">
+              <Store className="h-3.5 w-3.5 text-[var(--brand)]" />
+              {activeShop?.name ?? 'Demo Roasters'}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* CARD 1: FOCUSED CHARGE OR ACTIVE QR */}
+      {/* CARD 1: FOCUSED CHARGE SURFACE OR ACTIVE QR */}
       {activeOrder && qrDataUrl ? (
-        <section className="rounded-[20px] border border-[#ebebea] bg-white p-6 text-center shadow-[0_2px_14px_rgba(17,21,20,0.03)] sm:p-7">
+        <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 text-center shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
           <div className="flex items-center justify-between text-xs">
             <button
               type="button"
@@ -175,12 +266,17 @@ export function TillClient() {
               <ArrowLeft className="h-3.5 w-3.5" /> New sale
             </button>
             <span
-              className={`rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-semibold ${
                 activePaid
                   ? 'bg-[#e7f5ee] text-[var(--brand)]'
                   : 'bg-[#fef6e7] text-[var(--warn)]'
               }`}
             >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  activePaid ? 'bg-[var(--brand)]' : 'animate-pulse bg-[var(--warn)]'
+                }`}
+              />
               {activePaid ? 'Paid' : 'Waiting for payment…'}
             </span>
           </div>
@@ -207,7 +303,7 @@ export function TillClient() {
                 )}
               </div>
             ) : (
-              <div className="inline-block rounded-2xl border border-[#eff2f0] bg-white p-3.5">
+              <div className="inline-block rounded-2xl border border-[#edf1ef] bg-white p-3.5 shadow-[0_4px_16px_rgba(17,21,20,0.04)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={qrDataUrl}
@@ -217,18 +313,18 @@ export function TillClient() {
               </div>
             )}
 
-            <p className="tnum mt-5 font-display text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+            <p className="tnum mt-5 font-display text-[38px] font-bold leading-none tracking-[-0.035em] text-[var(--ink)]">
               ₦{Number(formatMinorUnits(activeOrder.amountNgnMinor)).toLocaleString('en-NG')}
             </p>
             <p className="tnum mt-1.5 text-[13px] text-[#6d7774]">
-              ≈ {formatMinorUnits(activeOrder.amountUsdtMinor)} USDT · {activeOrder.description}
+              ≈ {formatUsdt2(activeOrder.amountUsdtMinor)} USDT · {activeOrder.description}
             </p>
 
             <div className="mt-6 flex flex-wrap justify-center gap-2.5">
               <button
                 type="button"
                 onClick={copyLink}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
               >
                 {copied ? (
                   <>
@@ -242,7 +338,7 @@ export function TillClient() {
               </button>
               <Link
                 href={`/pay/${activeOrder.id}`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand)]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)]"
               >
                 Open checkout <ExternalLink className="h-3.5 w-3.5" />
               </Link>
@@ -252,89 +348,106 @@ export function TillClient() {
       ) : (
         <form
           onSubmit={handleGenerateQr}
-          className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)] sm:p-7"
+          className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7"
         >
-          {/* Amount Field */}
-          <div>
-            <label htmlFor="till-amount" className="block text-xs font-medium text-[#525c59]">
-              Amount (Naira)
-            </label>
-            <div className="mt-2 flex items-center gap-2 rounded-2xl border border-[#e0e4e2] bg-[#fafbfa] px-4 py-3 focus-within:border-[var(--brand)] focus-within:bg-white">
-              <span className="font-display text-3xl font-bold text-[#8a9490]">₦</span>
-              <input
-                id="till-amount"
-                required
-                type="number"
-                min="100"
-                step="100"
-                value={amountNgn}
-                onChange={(e) => setAmountNgn(e.target.value)}
-                className="tnum w-full bg-transparent font-display text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
-              />
+          {/* UNIFIED TWO-HALF CHARGE SURFACE (Matches Bank Card Pixel-for-Pixel) */}
+          <div className="overflow-hidden rounded-[18px] border border-[#e6eae8] bg-[#f8faf9]">
+            {/* Top Half — Customer Pays Naira */}
+            <div className="bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label htmlFor="till-amount" className="font-medium text-[#697370]">
+                  Customer pays
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {PRESETS.map((p) => {
+                    const selected = amountNgn === String(p.value);
+                    return (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setAmountNgn(String(p.value))}
+                        className={`tnum cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-all ${
+                          selected
+                            ? 'bg-[#eef8f3] text-[var(--brand-hover)] ring-1 ring-[var(--brand)]/40'
+                            : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                  <span className="font-display text-3xl font-bold text-[#9aa3a0]">₦</span>
+                  <input
+                    id="till-amount"
+                    required
+                    type="number"
+                    min="100"
+                    step="100"
+                    value={amountNgn}
+                    onChange={(e) => setAmountNgn(e.target.value)}
+                    className="tnum w-full bg-transparent font-display text-[38px] font-bold leading-none tracking-[-0.035em] text-[var(--ink)] outline-none"
+                  />
+                </div>
+                <span className="rounded-full bg-[#f4f6f5] px-3 py-1.5 font-mono text-xs font-bold text-[var(--ink)]">
+                  NGN
+                </span>
+              </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-4 gap-2">
-              {PRESETS.map((val) => {
-                const selected = amountNgn === String(val);
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setAmountNgn(String(val))}
-                    className={`tnum cursor-pointer rounded-xl py-2 font-mono text-xs font-semibold transition-colors ${
-                      selected
-                        ? 'bg-[var(--ink)] text-white'
-                        : 'bg-[#f4f6f5] text-[#525c59] hover:bg-[#e9eeec] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    ₦{val.toLocaleString('en-NG')}
-                  </button>
-                );
-              })}
+            {/* Seam Live Rate Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#edf1ef] bg-[#f7f9f8] px-5 py-2 text-[11.5px]">
+              <span className="inline-flex items-center gap-2 text-[#697370]">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[var(--brand)] shadow-2xs ring-1 ring-[#e2e7e4]">
+                  <ArrowDown className="h-3 w-3" />
+                </span>
+                {ngnPerUsdt ? (
+                  <span className="tnum font-mono">
+                    1 USDT = <strong className="font-semibold text-[var(--ink)]">₦{ngnPerUsdt.toFixed(2)}</strong>
+                  </span>
+                ) : (
+                  <span>Live Textile FX quote</span>
+                )}
+              </span>
+              <span className="text-[11px] text-[#697370]">Bank transfer · Celo wallet · x402</span>
+            </div>
+
+            {/* Bottom Half — Treasury Receives */}
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="text-xs font-medium text-[#697370]">You keep in treasury</p>
+                <p className="tnum mt-1 font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+                  {estimatedUsdt ? `$${estimatedUsdt.toFixed(2)}` : '—'}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1.5 font-mono text-xs font-bold text-[var(--brand)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                {activeShop?.settlementCurrency ?? 'USDT'}
+              </span>
             </div>
           </div>
 
-          {/* Note & Shop */}
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="till-note" className="block text-xs font-medium text-[#525c59]">
-                Item or note
-              </label>
-              <input
-                id="till-note"
-                required
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. 2x Espresso"
-                className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="till-shop" className="block text-xs font-medium text-[#525c59]">
-                Shop
-              </label>
-              <select
-                id="till-shop"
-                value={selectedSlug}
-                onChange={(e) => setSelectedSlug(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-              >
-                {shops.length === 0 ? (
-                  <option value="demo-roasters">Demo Roasters</option>
-                ) : (
-                  shops.map((s) => (
-                    <option key={s.id} value={s.slug}>
-                      {s.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+          {/* Clean Full-Width Note Input */}
+          <div>
+            <label htmlFor="till-note" className="block text-xs font-medium text-[#525c59]">
+              Item or note
+            </label>
+            <input
+              id="till-note"
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. 2x Espresso & Croissant"
+              className="mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 text-sm text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
+            />
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--danger)]">
+            <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -343,25 +456,30 @@ export function TillClient() {
           <button
             type="submit"
             disabled={busy || numericAmount < 100}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand)] disabled:opacity-50"
+            className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.22)] transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
           >
             <QrCode className="h-4 w-4" />
-            {busy
-              ? 'Creating checkout…'
-              : `Charge ₦${numericAmount.toLocaleString('en-NG')}`}
+            <span>
+              {busy
+                ? 'Creating checkout…'
+                : `Charge ₦${numericAmount.toLocaleString('en-NG')}`}
+            </span>
+            {!busy && (
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            )}
           </button>
         </form>
       )}
 
-      {/* CARD 2: QUIET RECENT SALES (Matches Dashboard Recent Activity) */}
-      <section className="rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
+      {/* CARD 2: CLEAN RECENT SALES (2-decimal USDT, status dot, clickable chevron) */}
+      <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
         <div className="flex items-center justify-between">
           <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent sales</h2>
           <button
             type="button"
             onClick={() => void loadData()}
             aria-label="Refresh sales"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#6d7774] hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#6d7774] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--brand)]' : ''}`} />
             Refresh
@@ -376,14 +494,14 @@ export function TillClient() {
             </p>
           </div>
         ) : (
-          <div className="mt-3 space-y-1">
+          <div className="mt-3 divide-y divide-[#f2f4f3]">
             {orders.map((ord) => {
               const paid = ord.status === 'paid' || ord.status === 'swept';
               return (
                 <Link
                   key={ord.id}
                   href={`/pay/${ord.id}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-[#f6f7f6]"
+                  className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3.5 transition-colors hover:bg-[#f7f9f8]"
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
                     <span
@@ -399,19 +517,29 @@ export function TillClient() {
                       <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
                         {ord.description}
                       </p>
-                      <p className="mt-0.5 font-mono text-[11.5px] text-[#737e7a]">
-                        #{ord.reference} · {paid ? 'Paid' : 'Pending'}
+                      <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            paid ? 'bg-[var(--brand)]' : 'bg-[#d9a23b]'
+                          }`}
+                        />
+                        <span>{paid ? 'Paid' : 'Pending'}</span>
+                        <span>·</span>
+                        <span className="font-mono text-[11px]">#{ord.reference}</span>
                       </p>
                     </div>
                   </div>
 
-                  <div className="tnum shrink-0 text-right">
-                    <p className="font-mono text-[13.5px] font-semibold text-[var(--ink)]">
-                      ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
-                    </p>
-                    <p className="font-mono text-[11px] text-[#737e7a]">
-                      {formatMinorUnits(ord.amountUsdtMinor)} USDT
-                    </p>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <div className="tnum text-right">
+                      <p className="font-mono text-[13.5px] font-semibold text-[var(--ink)]">
+                        ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
+                      </p>
+                      <p className="font-mono text-[11.5px] text-[#737e7a]">
+                        {formatUsdt2(ord.amountUsdtMinor)} USDT
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#b3bcb8] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
                   </div>
                 </Link>
               );
