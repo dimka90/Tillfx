@@ -1,13 +1,15 @@
-import { TopNav } from '@/components/nav';
 import { TillClient } from '@/components/till-client';
+import { WorkspaceShell } from '@/components/workspace-shell';
+import { getCurrentMerchant } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export default function TillPage() {
+export default async function TillPage() {
+  const merchant = await getCurrentMerchant();
+
   return (
-    <div className="min-h-screen bg-[var(--app-bg)]">
-      <TopNav />
+    <WorkspaceShell activeNav="checkout" merchant={merchant}>
       <TillClient />
-    </div>
+    </WorkspaceShell>
   );
 }

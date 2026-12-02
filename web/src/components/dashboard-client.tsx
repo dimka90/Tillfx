@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowDownLeft,
-  ArrowUpRight,
   Ban,
   Check,
   CheckCircle2,
@@ -14,24 +13,19 @@ import {
   ExternalLink,
   KeyRound,
   Landmark,
-  LayoutGrid,
   Lock,
-  LogOut,
-  Menu,
   PauseCircle,
   PlayCircle,
   Plus,
   QrCode,
   RefreshCw,
-  ScanLine,
   Sparkles,
   Store,
   Trash2,
   X,
 } from 'lucide-react';
-import { useTillFXAuth } from '@/components/auth-provider';
-import { BrandLogo } from '@/components/brand-logo';
 import { SwitchCashoutPanel } from '@/components/switch-cashout-panel';
+import { WorkspaceShell } from '@/components/workspace-shell';
 
 interface MerchantProfile {
   id: string;
@@ -163,10 +157,14 @@ function formatActivityTime(iso: string): string {
   });
 }
 
-export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
-  const { logout } = useTillFXAuth();
-  const [tab, setTab] = useState<TabKey>('dashboard');
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+export function DashboardClient({
+  merchant,
+  initialTab = 'dashboard',
+}: {
+  merchant: MerchantProfile;
+  initialTab?: TabKey;
+}) {
+  const [tab, setTab] = useState<TabKey>(initialTab);
 
   const [shops, setShops] = useState<Shop[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -239,7 +237,6 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
     (s) => !activeShop || s.shopId === activeShop.id,
   );
   const liveSessionCount = activeSessions.filter((s) => s.status === 'active').length;
-  const displayWallet = merchant.walletAddress ?? altana?.walletAddress ?? null;
 
   const usdtBalanceNum = Number(altana?.balances?.usdt ?? 0);
   const cngnBalanceNum = Number(altana?.balances?.cngn ?? 0);
@@ -414,191 +411,13 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
     }
   }
 
-  function renderSidebar(closeDrawer?: () => void) {
-    const navBtn = (active: boolean) =>
-      `flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] transition-colors ${
-        active
-          ? 'bg-[#f1f3f2] font-semibold text-[var(--ink)]'
-          : 'font-medium text-[#525c59] hover:bg-[#f6f7f6] hover:text-[var(--ink)]'
-      }`;
-
-    return (
-      <div className="flex h-full flex-col justify-between bg-white px-3.5 py-5">
-        <div>
-          {/* Clean Brand Mark */}
-          <div className="px-2 pb-6">
-            <BrandLogo href="/" />
-          </div>
-
-          {/* 5 Calm Human Navigation Items */}
-          <nav className="space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('dashboard');
-                closeDrawer?.();
-              }}
-              className={navBtn(tab === 'dashboard')}
-            >
-              <LayoutGrid className="h-[18px] w-[18px] shrink-0" strokeWidth={1.85} />
-              <span>Dashboard</span>
-            </button>
-
-            <Link
-              href="/till"
-              onClick={closeDrawer}
-              className={navBtn(false)}
-            >
-              <ScanLine className="h-[18px] w-[18px] shrink-0" strokeWidth={1.85} />
-              <span>Checkout</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTab('cashout');
-                closeDrawer?.();
-              }}
-              className={navBtn(tab === 'cashout')}
-            >
-              <Landmark className="h-[18px] w-[18px] shrink-0" strokeWidth={1.85} />
-              <span>Cash out</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTab('agent');
-                closeDrawer?.();
-              }}
-              className={navBtn(tab === 'agent')}
-            >
-              <Sparkles className="h-[18px] w-[18px] shrink-0" strokeWidth={1.85} />
-              <span>AI agent</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setTab('shop');
-                closeDrawer?.();
-              }}
-              className={navBtn(tab === 'shop')}
-            >
-              <Store className="h-[18px] w-[18px] shrink-0" strokeWidth={1.85} />
-              <span>My shop</span>
-            </button>
-          </nav>
-
-          {/* Subtle Secondary Links */}
-          <div className="mt-6 border-t border-[#eff2f0] pt-4 space-y-1">
-            <Link
-              href="/demo-shop"
-              onClick={closeDrawer}
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--ink)]"
-            >
-              <span>Demo storefront</span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
-            </Link>
-            <Link
-              href="/proof"
-              onClick={closeDrawer}
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--ink)]"
-            >
-              <span>On-chain proofs</span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Ultra-Clean Minimal Wallet & User Footer */}
-        <div className="space-y-3 border-t border-[#eff2f0] px-1 pt-4">
-          {displayWallet && (
-            <button
-              type="button"
-              onClick={() => copyValue('sidebar-wallet', displayWallet)}
-              className="flex w-full cursor-pointer items-center justify-between text-xs text-[#697370] transition-colors hover:text-[var(--ink)]"
-            >
-              <span>Wallet</span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-[var(--ink)]">
-                {shortAddr(displayWallet)}
-                {copiedKey === 'sidebar-wallet' ? (
-                  <Check className="h-3.5 w-3.5 text-[var(--brand)]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#8a9490]" />
-                )}
-              </span>
-            </button>
-          )}
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#eff2f0] font-display text-xs font-bold text-[var(--ink)]">
-                {merchant.businessName.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="truncate text-[12.5px] font-medium text-[var(--ink)]">
-                {merchant.email}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              title="Sign out"
-              aria-label="Sign out"
-              className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--danger)]"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-screen bg-[#f6f7f6] text-[var(--ink)]">
-      {/* SLIM FIXED WHITE SIDEBAR */}
-      <aside className="sticky top-0 hidden h-screen w-[228px] shrink-0 border-r border-[#eaeceb] bg-white lg:block">
-        {renderSidebar()}
-      </aside>
-
-      {/* MOBILE TOP BAR + SLIDE DRAWER */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#eaeceb] bg-white/95 px-4 backdrop-blur-xs lg:hidden">
-          <BrandLogo href="/" />
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open menu"
-            className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#eaeceb] text-[var(--ink)]"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
-        </div>
-
-        {mobileNavOpen && (
-          <div
-            className="fixed inset-0 z-50 flex bg-black/35 backdrop-blur-xs lg:hidden"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setMobileNavOpen(false);
-            }}
-          >
-            <div className="relative h-full w-[256px] bg-white shadow-2xl">
-              <button
-                type="button"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close menu"
-                className="absolute right-3 top-4 z-10 grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[#697370] hover:bg-[#f3f5f4]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              {renderSidebar(() => setMobileNavOpen(false))}
-            </div>
-          </div>
-        )}
-
-        {/* SERENE CENTERED MAIN CANVAS */}
-        <main className="mx-auto w-full max-w-[780px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
+    <WorkspaceShell
+      activeNav={tab}
+      merchant={merchant}
+      fallbackWallet={altana?.walletAddress ?? null}
+      onSelectDashboardTab={setTab}
+    >
           {/* Clean Dismissible Toast Notice */}
           {notice && (
             <div
@@ -1328,8 +1147,6 @@ export function DashboardClient({ merchant }: { merchant: MerchantProfile }) {
               </section>
             </div>
           )}
-        </main>
-      </div>
-    </div>
+    </WorkspaceShell>
   );
 }

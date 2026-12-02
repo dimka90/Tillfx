@@ -4,11 +4,25 @@ import { getCurrentMerchant } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export default async function DashboardPage() {
+const VALID_TABS = new Set(['dashboard', 'cashout', 'agent', 'shop']);
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const merchant = await getCurrentMerchant();
   if (!merchant) {
     redirect('/login?next=/dashboard');
   }
 
-  return <DashboardClient merchant={merchant} />;
+  const params = await searchParams;
+  const rawTab = params.tab ?? 'dashboard';
+  const initialTab = (VALID_TABS.has(rawTab) ? rawTab : 'dashboard') as
+    | 'dashboard'
+    | 'cashout'
+    | 'agent'
+    | 'shop';
+
+  return <DashboardClient merchant={merchant} initialTab={initialTab} />;
 }
