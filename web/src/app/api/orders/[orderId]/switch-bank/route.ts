@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSwitchConfig, initiateSwitchBankOnramp } from '@/lib/switch';
 import { mutateStore, readStore } from '@/lib/store';
@@ -33,7 +34,7 @@ export async function POST(
 
   try {
     const onramp = await initiateSwitchBankOnramp({
-      reference: order.reference,
+      reference: order.switchReference ?? randomUUID(),
       amountNgn,
       walletAddress: shop.treasuryWallet,
       holderName: shop.name,

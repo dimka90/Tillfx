@@ -1,11 +1,19 @@
+import { randomUUID } from 'node:crypto';
+
 /**
  * Switch (api.onswitch.xyz) Direct Nigerian Naira Bank On-Ramp & Off-Ramp client for Celo Mainnet.
- * Live-verified against api.onswitch.xyz: `celo:usdt` (NGN BANK <-> USD₮ on Celo Mainnet).
+ * Live-verified against api.onswitch.xyz: `celo:usdt` (NGN BANK <-> USDT on Celo Mainnet).
  */
 
 const COUNTRY = 'NG';
 const CURRENCY = 'NGN';
 const CHANNEL = 'BANK';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function ensureGuid(candidate?: string): string {
+  if (candidate && UUID_RE.test(candidate.trim())) return candidate.trim();
+  return randomUUID();
+}
 
 export interface SwitchBank {
   name: string;
@@ -170,7 +178,7 @@ export async function getSwitchPaymentStatus(
  */
 export async function initiateSwitchBankOnramp(
   params: {
-    reference: string;
+    reference?: string;
     amountNgn: number;
     walletAddress: string;
     holderName?: string;
@@ -178,6 +186,7 @@ export async function initiateSwitchBankOnramp(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SwitchOnrampResult> {
   const { asset } = getSwitchConfig();
+  const guidRef = ensureGuid(params.reference);
   const data = await callSwitch<{
     reference?: string;
     rate?: number;
@@ -198,7 +207,7 @@ export async function initiateSwitchBankOnramp(
       asset,
       channel: CHANNEL,
       amount: params.amountNgn,
-      reference: params.reference,
+      reference: guidRef,
       exact_output: false,
       beneficiary: {
         holder_type: 'BUSINESS',
@@ -214,7 +223,7 @@ export async function initiateSwitchBankOnramp(
   }
 
   return {
-    reference: data.reference ?? params.reference,
+    reference: data.reference ?? guidRef,
     bankName: data.deposit.bank_name ?? null,
     accountNumber: data.deposit.account_number,
     accountName: data.deposit.account_name ?? null,
@@ -231,7 +240,7 @@ export async function initiateSwitchBankOnramp(
  */
 export async function initiateSwitchBankOfframp(
   params: {
-    reference: string;
+    reference?: string;
     amountUsdt: number;
     bankCode: string;
     accountNumber: string;
@@ -241,6 +250,7 @@ export async function initiateSwitchBankOfframp(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SwitchOfframpResult> {
   const { asset } = getSwitchConfig();
+  const guidRef = ensureGuid(params.reference);
   const data = await callSwitch<{
     reference?: string;
     rate?: number;
@@ -259,7 +269,7 @@ export async function initiateSwitchBankOfframp(
       asset,
       channel: CHANNEL,
       amount: params.amountUsdt,
-      reference: params.reference,
+      reference: guidRef,
       refund_address: params.refundAddress,
       exact_output: false,
       beneficiary: {
@@ -273,11 +283,11 @@ export async function initiateSwitchBankOfframp(
   );
 
   if (!data.deposit?.address) {
-    throw new Error('Switch did not return a Celo USD₮ deposit address for bank cash-out.');
+    throw new Error('Switch did not return a Celo USDT deposit address for bank cash-out.');
   }
 
   return {
-    reference: data.reference ?? params.reference,
+    reference: data.reference ?? guidRef,
     depositAddress: data.deposit.address,
     depositAmountUsdt: data.deposit.amount ?? params.amountUsdt,
     destinationNgn: data.destination?.amount ?? null,

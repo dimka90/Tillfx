@@ -540,8 +540,8 @@ export function DashboardClient({
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--brand-soft)] group-hover:text-[var(--brand)]">
                     <Landmark className="h-[18px] w-[18px]" strokeWidth={1.85} />
                   </span>
-                  <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">Cash out</p>
-                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Withdraw to bank</p>
+                  <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">Bank</p>
+                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Deposit &amp; cash out</p>
                 </button>
 
                 <button
@@ -624,18 +624,21 @@ export function DashboardClient({
             </div>
           )}
 
-          {/* ==================== VIEW 2: CASH OUT (NIGERIAN BANK) ==================== */}
+          {/* ==================== VIEW 2: BANK (DEPOSIT NAIRA & WITHDRAW TO BANK) ==================== */}
           {tab === 'cashout' && (
             <div className="space-y-5">
               <div>
                 <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
-                  Cash out
+                  Bank
                 </h1>
                 <p className="mt-1 text-[13.5px] text-[#6d7774]">
-                  Convert Celo USDT straight into any Nigerian bank account via Switch.
+                  Deposit Naira into your Celo wallet or withdraw USDT to any Nigerian bank.
                 </p>
               </div>
-              <SwitchCashoutPanel />
+              <SwitchCashoutPanel
+                destinationWallet={merchant.walletAddress ?? altana?.walletAddress ?? null}
+                merchantName={activeShop?.name ?? merchant.businessName}
+              />
             </div>
           )}
 

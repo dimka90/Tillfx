@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  ArrowUpRight,
   Check,
   Copy,
   Landmark,
@@ -120,33 +119,10 @@ export function WorkspaceShell({
               <span>Checkout</span>
             </Link>
 
-            {renderDashboardNav('cashout', 'Cash out', Landmark)}
+            {renderDashboardNav('cashout', 'Bank', Landmark)}
             {renderDashboardNav('agent', 'AI agent', Sparkles)}
             {renderDashboardNav('shop', 'My shop', Store)}
           </nav>
-
-          <div className="mt-6 space-y-1 border-t border-[#eff2f0] pt-4">
-            <Link
-              href="/proof"
-              onClick={closeDrawer}
-              className={`flex items-center justify-between rounded-xl px-3 py-2 text-[13px] transition-colors ${
-                activeNav === 'proof'
-                  ? 'bg-[#f1f3f2] font-semibold text-[var(--ink)]'
-                  : 'font-medium text-[#737e7a] hover:bg-[#f6f7f6] hover:text-[var(--ink)]'
-              }`}
-            >
-              <span>On-chain proofs</span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
-            </Link>
-            <Link
-              href="/demo-shop"
-              onClick={closeDrawer}
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--ink)]"
-            >
-              <span>Demo storefront</span>
-              <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
-            </Link>
-          </div>
         </div>
 
         {/* Minimal Pinned Footer */}
