@@ -221,7 +221,7 @@ export function WorkspaceShell({
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[780px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <main className="mx-auto w-full max-w-[780px] flex-1 px-4 pt-5 pb-10 sm:px-6 sm:pt-6 sm:pb-12">
           {children}
         </main>
       </div>
