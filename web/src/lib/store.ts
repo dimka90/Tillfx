@@ -151,6 +151,66 @@ const EMPTY_DB: TillFXDatabase = {
   proofs: [],
 };
 
+/**
+ * Verified live Celo Mainnet proof transactions permanently included so /proof and Dashboard
+ * show real Celoscan receipts even on fresh serverless deployments.
+ */
+export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
+  {
+    id: 'prf_x402_block_84312695',
+    kind: 'x402_checkout',
+    label: 'Celo x402 autonomous AI buyer payment settled (Block 84312695)',
+    txHash: '0x1240e30a86a371cced51747d85b93f846fdcc87e95991a7d3778107afa97f196',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    amountLabel: '+$0.03 USDT',
+    createdAt: '2026-12-02T12:10:53.554Z',
+  },
+  {
+    id: 'prf_supplier_kano_beans',
+    kind: 'supplier_register',
+    label: 'Locked supplier "Kano Beans Ltd" on TillFXRegistry (Confirmation of Payee)',
+    txHash: '0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    createdAt: '2026-12-02T12:06:33.000Z',
+  },
+  {
+    id: 'prf_shop_demo_roasters',
+    kind: 'shop_register',
+    label: 'Anchored shop "Demo Roasters" on TillFXRegistry',
+    txHash: '0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    createdAt: '2026-12-02T12:06:28.000Z',
+  },
+  {
+    id: 'prf_registry_deploy',
+    kind: 'registry_deploy',
+    label: 'Deployed TillFXRegistry (Confirmation of Payee)',
+    txHash: '0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0x03d44c4127bd2ebf0d7c4216c072f217248f931e',
+    createdAt: '2026-12-01T14:40:00.000Z',
+  },
+  {
+    id: 'prf_erc8004_10199',
+    kind: 'erc8004_register',
+    label: 'Registered TillFX ERC-8004 Agent #10199 on Celo Mainnet',
+    txHash: '0x2bf89adce47d6739908b0fe7597a47215f1fd4498a9b3f50fc586904d21ac7ac',
+    attributionTag: 'celo_5fd48c169d70',
+    createdAt: '2026-12-01T13:36:00.000Z',
+  },
+];
+
+export function mergeCanonicalProofs(recorded: ProofRecord[]): ProofRecord[] {
+  const seen = new Set(recorded.map((p) => p.txHash.toLowerCase()));
+  const extras = CANONICAL_MAINNET_PROOFS.filter(
+    (p) => !seen.has(p.txHash.toLowerCase()),
+  );
+  return [...recorded, ...extras];
+}
+
 export function getStorePath(override?: string): string {
   if (override) return override;
   if (process.env.TILLFX_DATA_FILE) return resolve(process.env.TILLFX_DATA_FILE);

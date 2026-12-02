@@ -10,13 +10,14 @@ import {
   TEXTILE_LIMIT_ORDER_REACTOR,
 } from '@/lib/celo';
 import { getAgentAddress, getRegistryAddress } from '@/lib/registry-client';
-import { readStore } from '@/lib/store';
+import { mergeCanonicalProofs, readStore } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProofPage() {
   const merchant = await getCurrentMerchant();
   const db = readStore();
+  const proofs = mergeCanonicalProofs(db.proofs);
   const tag = process.env.CELO_ATTRIBUTION_TAG ?? 'celo_5fd48c169d70';
   const agentAddress =
     getAgentAddress() ?? '0xc2eC7f941DA344A70203Efd433185A92641E4C1d';
@@ -108,15 +109,15 @@ export default async function ProofPage() {
       {/* Recorded Mainnet Transactions */}
       <section className="rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
         <h2 className="text-[15px] font-semibold text-[var(--ink)]">
-          Recorded mainnet transactions ({db.proofs.length})
+          Recorded mainnet transactions ({proofs.length})
         </h2>
-        {db.proofs.length === 0 ? (
+        {proofs.length === 0 ? (
           <p className="mt-4 rounded-2xl bg-[#f8f9f8] px-5 py-7 text-center text-xs text-[#737e7a]">
             No mainnet transactions recorded yet.
           </p>
         ) : (
           <div className="mt-3 divide-y divide-[#f0f2f1]">
-            {db.proofs.map((proof) => (
+            {proofs.map((proof) => (
               <a
                 key={proof.id}
                 href={celoscanTxUrl(proof.txHash)}

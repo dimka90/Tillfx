@@ -26,13 +26,20 @@ async function main() {
   const storePath = resolveEnvPath(import.meta.dirname, '../web/.data/tillfx-store.json');
   const storeProofs = existsSync(storePath) ? readStore(storePath).proofs : [];
 
+  // x402 facilitator txs are broadcast by Celo's hosted x402.celo.org relayer, not our EOA
+  const selfBroadcastProofs = storeProofs.filter((p) => p.kind !== 'x402_checkout');
+
   const hashes = new Set<Hex>([
     ...cliHashes,
-    ...storeProofs.map((p) => p.txHash),
+    ...selfBroadcastProofs.map((p) => p.txHash),
     // Known live ERC-8004 registration tx for Agent #10199
     '0x2bf89adce47d6739908b0fe7597a47215f1fd4498a9b3f50fc586904d21ac7ac',
     // Known live TillFXRegistry (Confirmation of Payee) deployment tx
     '0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e',
+    // Known live Demo Roasters shop anchor on TillFXRegistry
+    '0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e',
+    // Known live Kano Beans Ltd verified supplier lock on TillFXRegistry
+    '0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f',
   ]);
 
   let passed = 0;
