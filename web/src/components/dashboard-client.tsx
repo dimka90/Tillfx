@@ -27,6 +27,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AgentChatPanel } from '@/components/agent-chat-panel';
 import { SwitchCashoutPanel } from '@/components/switch-cashout-panel';
 import { WorkspaceShell } from '@/components/workspace-shell';
 
@@ -217,6 +218,7 @@ export function DashboardClient({
   initialTab?: TabKey;
 }) {
   const [tab, setTab] = useState<TabKey>(initialTab);
+  const [agentView, setAgentView] = useState<'chat' | 'guardrails'>('chat');
 
   const [shops, setShops] = useState<Shop[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -625,7 +627,10 @@ export function DashboardClient({
                 {/* Clean Row 2: AI Agent Guardrails */}
                 <button
                   type="button"
-                  onClick={() => setTab('agent')}
+                  onClick={() => {
+                    setAgentView('guardrails');
+                    setTab('agent');
+                  }}
                   className="flex w-full cursor-pointer items-center justify-between border-t border-[#f0f2f1] px-6 py-3.5 text-left text-[13.5px] transition-colors hover:bg-[#fafbfa] sm:px-7"
                 >
                   <span className="text-[#525c59]">AI agent spend guard</span>
@@ -674,7 +679,10 @@ export function DashboardClient({
 
                 <button
                   type="button"
-                  onClick={() => setTab('agent')}
+                  onClick={() => {
+                    setAgentView('chat');
+                    setTab('agent');
+                  }}
                   className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
                   <div className="flex items-center justify-between">
@@ -684,7 +692,7 @@ export function DashboardClient({
                     <ChevronRight className="h-4 w-4 text-[#b5bdb9] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
                   </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">AI agent</p>
-                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Spend caps &amp; bills</p>
+                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Chat, FX &amp; guardrails</p>
                 </button>
 
                 <button
@@ -777,7 +785,7 @@ export function DashboardClient({
             </div>
           )}
 
-          {/* ==================== VIEW 2: BANK (DEPOSIT NAIRA & WITHDRAW TO BANK) ==================== */}
+          {/* ==================== VIEW 2: BANK (DEPOSIT NAIRA, WITHDRAW, TEXTILE FX CONVERT) ==================== */}
           {tab === 'cashout' && (
             <div className="space-y-5">
               <div>
@@ -785,18 +793,20 @@ export function DashboardClient({
                   Bank
                 </h1>
                 <p className="mt-1 text-[13.5px] text-[#6d7774]">
-                  Deposit Naira into your Celo wallet or withdraw USDT to any Nigerian bank.
+                  Deposit Naira, withdraw to any Nigerian bank, or convert USDT ↔ cNGN via Textile FX.
                 </p>
               </div>
               <SwitchCashoutPanel
                 destinationWallet={merchant.walletAddress ?? altana?.walletAddress ?? null}
                 merchantName={activeShop?.name ?? merchant.businessName}
                 availableUsdt={altana?.balances?.usdt ?? null}
+                availableCngn={altana?.balances?.cngn ?? null}
+                onSwapped={() => void loadAll()}
               />
             </div>
           )}
 
-          {/* ==================== VIEW 3: AI AGENT (ALTANA GUARDRAILS) ==================== */}
+          {/* ==================== VIEW 3: AI AGENT (CONVERSATIONAL TREASURY + ALTANA GUARDRAILS) ==================== */}
           {tab === 'agent' && (
             <div className="space-y-5">
               <div>
@@ -804,9 +814,50 @@ export function DashboardClient({
                   AI agent
                 </h1>
                 <p className="mt-1 text-[13.5px] text-[#6d7774]">
-                  Spending limits and on-chain guardrails enforced by Altana EIP-7702.
+                  Chat to deposit Naira, swap USDT ↔ cNGN on Textile FX, or manage Altana EIP-7702 spending limits.
                 </p>
               </div>
+
+              {/* Clean Recessed Segmented Switch: Agent Chat | Guardrails & Keys */}
+              <div
+                role="tablist"
+                aria-label="AI agent view"
+                className="grid grid-cols-2 rounded-[14px] bg-[#eaeeec] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={agentView === 'chat'}
+                  onClick={() => setAgentView('chat')}
+                  className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
+                    agentView === 'chat'
+                      ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                      : 'text-[#626d69] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <Sparkles className={`h-3.5 w-3.5 ${agentView === 'chat' ? 'text-[var(--brand)]' : ''}`} />
+                  Agent Chat
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={agentView === 'guardrails'}
+                  onClick={() => setAgentView('guardrails')}
+                  className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
+                    agentView === 'guardrails'
+                      ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                      : 'text-[#626d69] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  <ShieldCheck className={`h-3.5 w-3.5 ${agentView === 'guardrails' ? 'text-[var(--brand)]' : ''}`} />
+                  Guardrails &amp; Keys
+                </button>
+              </div>
+
+              {agentView === 'chat' ? (
+                <AgentChatPanel shopId={activeShop?.id} onExecuted={() => void loadAll()} />
+              ) : (
+                <>
 
               {/* Card 1: Spending Card & Permissions */}
               <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
@@ -1002,6 +1053,8 @@ export function DashboardClient({
                   </div>
                 )}
               </section>
+                </>
+              )}
             </div>
           )}
 

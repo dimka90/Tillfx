@@ -261,8 +261,8 @@ export function buildTaggedTextileSwapTx(
 }
 
 /**
- * Ensures Permit2 allowance exists before executing a Textile FX swap, then broadcasts the
- * ERC-8021-tagged swap transaction and submits the hash back to Textile FX.
+ * Ensures ERC-20 & Permit2 allowances exist before executing a Textile FX swap, then broadcasts
+ * the ERC-8021-tagged swap transaction and submits the hash back to Textile FX.
  */
 export async function executeTaggedTextileSwap(params: {
   walletClient: {
@@ -278,31 +278,58 @@ export async function executeTaggedTextileSwap(params: {
   sellToken: Address;
   quote: TextileFirmQuoteResponse;
   attributionTag?: string;
-}): Promise<{ txHash: Hex; approvalTxHash?: Hex }> {
+}): Promise<{ txHash: Hex; approvalTxHash?: Hex; permit2ApprovalTxHash?: Hex }> {
   const publicClient = createCeloPublicClient();
+  const tag = requireAttributionTag(params.attributionTag);
   let approvalTxHash: Hex | undefined;
+  let permit2ApprovalTxHash: Hex | undefined;
 
-  const sellAmount = params.quote.sellAmount ? BigInt(params.quote.sellAmount) : 0n;
-  if (sellAmount > 0n) {
-    const currentAllowance = await publicClient.readContract({
-      address: params.sellToken,
-      abi: erc20Abi,
-      functionName: 'allowance',
-      args: [params.walletClient.account.address, PERMIT2_ADDRESS],
+  if (params.quote.transactions?.approval?.to && params.quote.transactions.approval.data) {
+    approvalTxHash = await params.walletClient.sendTransaction({
+      to: params.quote.transactions.approval.to,
+      data: appendAttributionTag(params.quote.transactions.approval.data, tag),
+      value: params.quote.transactions.approval.value
+        ? BigInt(params.quote.transactions.approval.value)
+        : 0n,
     });
-
-    if (currentAllowance < sellAmount) {
-      approvalTxHash = await params.walletClient.writeContract({
+    await publicClient.waitForTransactionReceipt({ hash: approvalTxHash });
+  } else {
+    const sellAmount = params.quote.sellAmount ? BigInt(params.quote.sellAmount) : 0n;
+    if (sellAmount > 0n) {
+      const currentAllowance = await publicClient.readContract({
         address: params.sellToken,
         abi: erc20Abi,
-        functionName: 'approve',
-        args: [PERMIT2_ADDRESS, (1n << 256n) - 1n],
+        functionName: 'allowance',
+        args: [params.walletClient.account.address, PERMIT2_ADDRESS],
       });
-      await publicClient.waitForTransactionReceipt({ hash: approvalTxHash });
+
+      if (currentAllowance < sellAmount) {
+        approvalTxHash = await params.walletClient.writeContract({
+          address: params.sellToken,
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [PERMIT2_ADDRESS, (1n << 256n) - 1n],
+        });
+        await publicClient.waitForTransactionReceipt({ hash: approvalTxHash });
+      }
     }
   }
 
-  const swapTx = buildTaggedTextileSwapTx(params.quote, params.attributionTag);
+  if (
+    params.quote.transactions?.permit2Approval?.to &&
+    params.quote.transactions.permit2Approval.data
+  ) {
+    permit2ApprovalTxHash = await params.walletClient.sendTransaction({
+      to: params.quote.transactions.permit2Approval.to,
+      data: appendAttributionTag(params.quote.transactions.permit2Approval.data, tag),
+      value: params.quote.transactions.permit2Approval.value
+        ? BigInt(params.quote.transactions.permit2Approval.value)
+        : 0n,
+    });
+    await publicClient.waitForTransactionReceipt({ hash: permit2ApprovalTxHash });
+  }
+
+  const swapTx = buildTaggedTextileSwapTx(params.quote, tag);
   const txHash = await params.walletClient.sendTransaction(swapTx);
   await publicClient.waitForTransactionReceipt({ hash: txHash });
 
@@ -310,5 +337,5 @@ export async function executeTaggedTextileSwap(params: {
     await submitTextileSwapHash(params.quote.id, txHash).catch(() => undefined);
   }
 
-  return { txHash, approvalTxHash };
+  return { txHash, approvalTxHash, permit2ApprovalTxHash };
 }

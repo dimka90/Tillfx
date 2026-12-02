@@ -5,7 +5,9 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowRight,
+  ArrowUpDown,
   ArrowUpRight,
   Building2,
   Check,
@@ -13,6 +15,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   Loader2,
   RefreshCw,
   X,
@@ -49,8 +52,22 @@ interface SwitchOfframp {
   expiresAt: string | null;
 }
 
+interface TextileSwapReceipt {
+  direction: 'usdt_to_cngn' | 'cngn_to_usdt';
+  sellSymbol: string;
+  buySymbol: string;
+  sellAmountFormatted: string;
+  buyAmountFormatted: string;
+  ngnPerUsdt: number | null;
+  txHash: string;
+  attributionTag: string;
+  explorerUrl: string;
+}
+
 const DEPOSIT_PRESETS = ['5000', '15000', '50000', '100000'];
 const WITHDRAW_PRESETS = ['5', '10', '25', '50'];
+const FX_USDT_PRESETS = ['0.05', '0.10', '1', '5'];
+const FX_CNGN_PRESETS = ['50', '100', '1000', '5000'];
 
 function shortAddr(addr: string) {
   if (addr.length < 14) return addr;
@@ -68,12 +85,16 @@ export function SwitchCashoutPanel({
   destinationWallet = null,
   merchantName = 'TillFX Merchant',
   availableUsdt = null,
+  availableCngn = null,
+  onSwapped,
 }: {
   destinationWallet?: string | null;
   merchantName?: string;
   availableUsdt?: string | null;
+  availableCngn?: string | null;
+  onSwapped?: () => void;
 }) {
-  const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
+  const [mode, setMode] = useState<'deposit' | 'withdraw' | 'convert'>('deposit');
   const [configured, setConfigured] = useState<boolean>(true);
   const [rates, setRates] = useState<SwitchRates | null>(null);
   const [banks, setBanks] = useState<SwitchBank[]>([]);
@@ -93,7 +114,17 @@ export function SwitchCashoutPanel({
   const [amountUsdt, setAmountUsdt] = useState('10');
   const [offramp, setOfframp] = useState<SwitchOfframp | null>(null);
 
-  const [busy, setBusy] = useState<'deposit' | 'status' | 'lookup' | 'withdraw' | null>(null);
+  // Textile FX Convert state (USDT <-> cNGN on Celo Mainnet)
+  const [fxDirection, setFxDirection] = useState<'usdt_to_cngn' | 'cngn_to_usdt'>('usdt_to_cngn');
+  const [fxAmount, setFxAmount] = useState('0.05');
+  const [fxPreview, setFxPreview] = useState<{
+    buyAmountFormatted: string;
+    ngnPerUsdt: number | null;
+  } | null>(null);
+  const [fxLoading, setFxLoading] = useState(false);
+  const [fxReceipt, setFxReceipt] = useState<TextileSwapReceipt | null>(null);
+
+  const [busy, setBusy] = useState<'deposit' | 'status' | 'lookup' | 'withdraw' | 'swap' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -286,7 +317,86 @@ export function SwitchCashoutPanel({
     }
   }
 
-  if (!configured) {
+  // Live Textile FX v2 RFQ preview whenever Convert tab is active
+  const fxAmountNum = Number(fxAmount || 0);
+  const availableCngnNum =
+    availableCngn !== null && Number.isFinite(Number(availableCngn))
+      ? Number(availableCngn)
+      : null;
+
+  useEffect(() => {
+    if (mode !== 'convert') return;
+    if (!Number.isFinite(fxAmountNum) || fxAmountNum <= 0) {
+      setFxPreview(null);
+      return;
+    }
+    const min = fxDirection === 'usdt_to_cngn' ? 0.01 : 10;
+    if (fxAmountNum < min) {
+      setFxPreview(null);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setFxLoading(true);
+      try {
+        const res = await fetch(
+          `/api/fx/preview?direction=${fxDirection}&amount=${encodeURIComponent(fxAmount)}`,
+        );
+        const data = await res.json();
+        if (!cancelled && res.ok && data.preview?.buyAmount) {
+          const buyNum = Number(BigInt(data.preview.buyAmount)) / 1e6;
+          setFxPreview({
+            buyAmountFormatted: buyNum.toFixed(fxDirection === 'usdt_to_cngn' ? 2 : 4),
+            ngnPerUsdt: data.ngnPerUsdt ?? null,
+          });
+        }
+      } catch {
+        // Keep last preview cleanly
+      } finally {
+        if (!cancelled) setFxLoading(false);
+      }
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [mode, fxDirection, fxAmount, fxAmountNum]);
+
+  async function handleFxSwapSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy('swap');
+    setError(null);
+    try {
+      const res = await fetch('/api/fx/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          direction: fxDirection,
+          amount: fxAmountNum,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? 'Textile FX swap failed');
+      setFxReceipt(data);
+      onSwapped?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Textile FX swap failed');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function flipFxDirection() {
+    const next = fxDirection === 'usdt_to_cngn' ? 'cngn_to_usdt' : 'usdt_to_cngn';
+    setFxDirection(next);
+    setFxAmount(next === 'usdt_to_cngn' ? '0.05' : '50');
+    setFxPreview(null);
+    setError(null);
+  }
+
+  if (!configured && mode !== 'convert') {
     return (
       <div className="rounded-[22px] border border-[#ebebea] bg-white p-6">
         <p className="rounded-xl bg-[var(--warn-soft)] px-4 py-3 text-xs font-medium text-[var(--warn)]">
@@ -299,12 +409,12 @@ export function SwitchCashoutPanel({
 
   return (
     <div className="space-y-4">
-      {/* RECESSED SEGMENTED CONTROL */}
+      {/* RECESSED 3-MODE SEGMENTED CONTROL */}
       <div className="flex items-center gap-2.5">
         <div
           role="tablist"
-          aria-label="Bank transfer mode"
-          className="grid flex-1 grid-cols-2 rounded-[14px] bg-[#eaeeec] p-1"
+          aria-label="Bank and FX mode"
+          className="grid flex-1 grid-cols-3 rounded-[14px] bg-[#eaeeec] p-1"
         >
           <button
             type="button"
@@ -314,14 +424,14 @@ export function SwitchCashoutPanel({
               setMode('deposit');
               setError(null);
             }}
-            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] py-2.5 text-[13px] font-semibold transition-all ${
               mode === 'deposit'
                 ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
                 : 'text-[#626d69] hover:text-[var(--ink)]'
             }`}
           >
-            <ArrowDownLeft className={`h-4 w-4 ${mode === 'deposit' ? 'text-[var(--brand)]' : ''}`} />
-            Deposit Naira
+            <ArrowDownLeft className={`h-3.5 w-3.5 ${mode === 'deposit' ? 'text-[var(--brand)]' : ''}`} />
+            <span>Deposit Naira</span>
           </button>
           <button
             type="button"
@@ -331,14 +441,31 @@ export function SwitchCashoutPanel({
               setMode('withdraw');
               setError(null);
             }}
-            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] py-2.5 text-[13px] font-semibold transition-all ${
               mode === 'withdraw'
                 ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
                 : 'text-[#626d69] hover:text-[var(--ink)]'
             }`}
           >
-            <ArrowUpRight className={`h-4 w-4 ${mode === 'withdraw' ? 'text-[var(--brand)]' : ''}`} />
-            Withdraw to Bank
+            <ArrowUpRight className={`h-3.5 w-3.5 ${mode === 'withdraw' ? 'text-[var(--brand)]' : ''}`} />
+            <span>Withdraw</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'convert'}
+            onClick={() => {
+              setMode('convert');
+              setError(null);
+            }}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] py-2.5 text-[13px] font-semibold transition-all ${
+              mode === 'convert'
+                ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                : 'text-[#626d69] hover:text-[var(--ink)]'
+            }`}
+          >
+            <ArrowLeftRight className={`h-3.5 w-3.5 ${mode === 'convert' ? 'text-[var(--brand)]' : ''}`} />
+            <span>FX Convert</span>
           </button>
         </div>
 
@@ -940,6 +1067,241 @@ export function SwitchCashoutPanel({
                   </>
                 ) : (
                   'Select bank & enter 10-digit account'
+                )}
+              </button>
+            </form>
+          )}
+        </>
+      )}
+
+      {/* ==================== MODE 3: FX CONVERT (TEXTILE FX RFQ ON CELO) ==================== */}
+      {mode === 'convert' && (
+        <>
+          {fxReceipt ? (
+            <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Settled via Textile FX on Celo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFxReceipt(null)}
+                  className="cursor-pointer text-xs font-medium text-[#697370] hover:text-[var(--ink)]"
+                >
+                  New conversion
+                </button>
+              </div>
+
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                  {fxReceipt.sellAmountFormatted} {fxReceipt.sellSymbol} → {fxReceipt.buyAmountFormatted}{' '}
+                  {fxReceipt.buySymbol}
+                </h2>
+                <p className="mt-1 text-xs text-[#6d7774]">
+                  Single-transaction RFQ swap executed on Textile FX LimitOrderReactor with ERC-8021 attribution.
+                </p>
+              </div>
+
+              <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5">
+                {fxReceipt.ngnPerUsdt && (
+                  <div className="flex items-center justify-between py-3 text-xs">
+                    <span className="text-[#6d7774]">Executed rate</span>
+                    <span className="tnum font-mono font-semibold text-[var(--ink)]">
+                      1 USDT = ₦{fxReceipt.ngnPerUsdt.toFixed(2)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between py-3 text-xs">
+                  <span className="text-[#6d7774]">ERC-8021 tag</span>
+                  <span className="font-mono font-semibold text-[var(--ink)]">{fxReceipt.attributionTag}</span>
+                </div>
+                <div className="flex items-center justify-between py-3 text-xs">
+                  <span className="text-[#6d7774]">Transaction</span>
+                  <a
+                    href={fxReceipt.explorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--brand)] hover:underline"
+                  >
+                    {shortAddr(fxReceipt.txHash)} <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+
+              <a
+                href={fxReceipt.explorerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27]"
+              >
+                View receipt on Celoscan <ExternalLink className="h-4 w-4" />
+              </a>
+            </section>
+          ) : (
+            <form
+              onSubmit={handleFxSwapSubmit}
+              className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7"
+            >
+              {/* UNIFIED TWO-HALF CONVERSION BOX */}
+              <div className="overflow-hidden rounded-[18px] border border-[#e6eae8] bg-[#f8faf9]">
+                {/* Top Half — You sell */}
+                <div className="bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label htmlFor="fx-amount" className="font-medium text-[#697370]">
+                      You convert
+                      {fxDirection === 'usdt_to_cngn' && availableUsdtNum !== null && (
+                        <span className="ml-2 font-mono text-[11px] text-[#8a9490]">
+                          · Balance ${availableUsdtNum.toFixed(2)}
+                        </span>
+                      )}
+                      {fxDirection === 'cngn_to_usdt' && availableCngnNum !== null && (
+                        <span className="ml-2 font-mono text-[11px] text-[#8a9490]">
+                          · Balance ₦{availableCngnNum.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
+                        </span>
+                      )}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {(fxDirection === 'usdt_to_cngn' ? FX_USDT_PRESETS : FX_CNGN_PRESETS).map(
+                        (preset) => {
+                          const active = fxAmount === preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setFxAmount(preset)}
+                              className={`tnum cursor-pointer rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition-all ${
+                                active
+                                  ? 'bg-[var(--ink)] text-white'
+                                  : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {fxDirection === 'usdt_to_cngn'
+                                ? `$${preset}`
+                                : `₦${Number(preset) >= 1000 ? `${Number(preset) / 1000}k` : preset}`}
+                            </button>
+                          );
+                        },
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      <span className="font-display text-3xl font-bold text-[#9aa3a0]">
+                        {fxDirection === 'usdt_to_cngn' ? '$' : '₦'}
+                      </span>
+                      <input
+                        id="fx-amount"
+                        required
+                        type="number"
+                        step={fxDirection === 'usdt_to_cngn' ? '0.01' : '10'}
+                        min={fxDirection === 'usdt_to_cngn' ? '0.01' : '10'}
+                        value={fxAmount}
+                        onChange={(e) => setFxAmount(e.target.value)}
+                        className="tnum w-full bg-transparent font-display text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
+                      />
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-bold ${
+                        fxDirection === 'usdt_to_cngn'
+                          ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                          : 'bg-[#f4f6f5] text-[var(--ink)]'
+                      }`}
+                    >
+                      {fxDirection === 'usdt_to_cngn' && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                      )}
+                      {fxDirection === 'usdt_to_cngn' ? 'USDT' : 'cNGN'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Seam Rate Connector + Direction Flip */}
+                <div className="flex items-center justify-between border-y border-[#edf1ef] bg-[#f7f9f8] px-5 py-2 text-[11.5px]">
+                  <span className="inline-flex items-center gap-2 text-[#697370]">
+                    <button
+                      type="button"
+                      onClick={flipFxDirection}
+                      title="Swap direction"
+                      aria-label="Swap direction"
+                      className="grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white text-[var(--ink)] shadow-2xs ring-1 ring-[#dfe5e2] transition-colors hover:bg-[var(--ink)] hover:text-white"
+                    >
+                      <ArrowUpDown className="h-3 w-3" />
+                    </button>
+                    {fxPreview?.ngnPerUsdt ? (
+                      <span className="tnum font-mono">
+                        1 USDT ={' '}
+                        <strong className="font-semibold text-[var(--ink)]">
+                          ₦{fxPreview.ngnPerUsdt.toFixed(2)}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span>{fxLoading ? 'Fetching Textile FX RFQ…' : 'Live Textile FX v2 RFQ'}</span>
+                    )}
+                  </span>
+                  <span className="font-mono text-[11px] font-medium text-[var(--brand)]">
+                    Textile FX · 1-tx
+                  </span>
+                </div>
+
+                {/* Bottom Half — You receive */}
+                <div className="flex items-center justify-between px-5 py-4">
+                  <div>
+                    <p className="text-xs font-medium text-[#697370]">You receive on Celo</p>
+                    <p className="tnum mt-1 font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+                      {fxPreview
+                        ? fxDirection === 'usdt_to_cngn'
+                          ? `₦${Number(fxPreview.buyAmountFormatted).toLocaleString('en-NG', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}`
+                          : `$${Number(fxPreview.buyAmountFormatted).toFixed(4)}`
+                        : fxLoading
+                          ? '…'
+                          : '—'}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs font-bold ${
+                      fxDirection === 'cngn_to_usdt'
+                        ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                        : 'bg-white text-[var(--ink)] ring-1 ring-[#e6eae8]'
+                    }`}
+                  >
+                    {fxDirection === 'cngn_to_usdt' && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                    )}
+                    {fxDirection === 'usdt_to_cngn' ? 'cNGN' : 'USDT'}
+                  </span>
+                </div>
+              </div>
+
+              {error && (
+                <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy === 'swap' || fxAmountNum <= 0}
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-all hover:bg-[#232a27] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
+              >
+                {busy === 'swap' ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Executing Textile FX RFQ on Celo…
+                  </>
+                ) : (
+                  <>
+                    <span>
+                      Convert{' '}
+                      {fxDirection === 'usdt_to_cngn'
+                        ? `$${fxAmountNum} USDT → cNGN`
+                        : `₦${fxAmountNum.toLocaleString('en-NG')} cNGN → USDT`}
+                    </span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
                 )}
               </button>
             </form>
