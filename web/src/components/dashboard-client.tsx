@@ -5,6 +5,8 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
   Ban,
   Check,
   CheckCircle2,
@@ -19,6 +21,7 @@ import {
   Plus,
   QrCode,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Store,
   Trash2,
@@ -155,6 +158,55 @@ function formatActivityTime(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function cleanActivityLabel(label: string): string {
+  return label
+    .replace(/\s+at\s+0x[a-fA-F0-9]{10,}/g, '')
+    .replace(/\s+on Celo Mainnet$/i, '')
+    .trim();
+}
+
+function getActivityMeta(kind: string) {
+  switch (kind) {
+    case 'x402_checkout':
+    case 'switch_ramp':
+      return {
+        Icon: ArrowDownLeft,
+        tileClass: 'bg-[#e7f5ee] text-[var(--brand)]',
+      };
+    case 'cngn_payout':
+      return {
+        Icon: ArrowUpRight,
+        tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+      };
+    case 'textile_swap':
+      return {
+        Icon: ArrowLeftRight,
+        tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+      };
+    case 'altana_grant':
+    case 'altana_revoke':
+      return {
+        Icon: KeyRound,
+        tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+      };
+    case 'shop_register':
+      return {
+        Icon: Store,
+        tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+      };
+    case 'supplier_register':
+      return {
+        Icon: Lock,
+        tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+      };
+    default:
+      return {
+        Icon: ShieldCheck,
+        tileClass: 'bg-[#f1f4f2] text-[#525c59]',
+      };
+  }
 }
 
 export function DashboardClient({
@@ -448,58 +500,125 @@ export function DashboardClient({
             </div>
           )}
 
-          {/* ==================== VIEW 1: DASHBOARD (ULTRA-CLEAN 3-BLOCK STACK) ==================== */}
+          {/* ==================== VIEW 1: DASHBOARD ==================== */}
           {tab === 'dashboard' && (
             <div className="space-y-5">
-              {/* BLOCK 1: HERO WHITE BALANCE SUMMARY CARD */}
-              <section className="rounded-[20px] border border-[#ebebea] bg-white shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
-                <div className="p-6 sm:p-7">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[13px] text-[#6d7774]">
-                      Treasury · {activeShop ? activeShop.name : merchant.businessName}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => void loadAll()}
-                      title="Refresh Celo balances"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#6d7774] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--brand)]' : ''}`} />
-                      {fxRate.usdtToCngn ? (
-                        <span className="tnum font-mono text-[11.5px]">
-                          $1 = ₦{fxRate.usdtToCngn.toFixed(0)}
-                        </span>
-                      ) : (
-                        <span>Sync</span>
-                      )}
-                    </button>
-                  </div>
-
-                  <p className="tnum mt-2 font-display text-[42px] font-bold leading-none tracking-[-0.035em] text-[var(--ink)] sm:text-[46px]">
-                    {formatUsd(altana?.balances?.usdt)}
-                  </p>
-                  <p className="tnum mt-2 text-[13px] text-[#6d7774]">
-                    {ngnEquivalent !== null ? `${formatNgn(ngnEquivalent)} est.` : 'Celo Mainnet'} ·{' '}
-                    {formatNgn(altana?.balances?.cngn)} cNGN ·{' '}
-                    {altana?.balances ? `${Number(altana.balances.celo).toFixed(2)} CELO` : '—'}
+              {/* Quiet 1-line Dashboard Header (Matches all workspace tabs) */}
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+                    Dashboard
+                  </h1>
+                  <p className="mt-0.5 text-[13.5px] text-[#6d7774]">
+                    {activeShop ? activeShop.name : merchant.businessName} · Celo Mainnet
                   </p>
                 </div>
 
-                {/* Clean Row 1: Altana Smart Treasury */}
-                <div className="flex items-center justify-between border-t border-[#f0f2f1] px-6 py-4 text-[13.5px] sm:px-7">
-                  <span className="text-[#525c59]">Altana treasury</span>
-                  {altana?.walletAddress ? (
-                    <a
-                      href={altana.explorerUrl ?? `https://celoscan.io/address/${altana.walletAddress}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 font-mono text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
-                    >
-                      {shortAddr(altana.walletAddress)}
-                      <ExternalLink className="h-3.5 w-3.5 text-[#8a9490]" />
-                    </a>
+                <button
+                  type="button"
+                  onClick={() => void loadAll()}
+                  title="Refresh Celo balances and FX rate"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e6eae8] bg-white px-3.5 py-1.5 text-xs font-medium text-[#525c59] shadow-[0_1px_4px_rgba(17,21,20,0.03)] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                  {fxRate.usdtToCngn ? (
+                    <span className="tnum font-mono text-[11.5px] font-semibold text-[var(--ink)]">
+                      $1 = ₦{fxRate.usdtToCngn.toFixed(0)}
+                    </span>
                   ) : (
-                    <span className="font-semibold text-[var(--ink)]">Celo 42220</span>
+                    <span>Sync balances</span>
+                  )}
+                  <RefreshCw className={`h-3 w-3 text-[#8a9490] ${loading ? 'animate-spin text-[var(--ink)]' : ''}`} />
+                </button>
+              </div>
+
+              {/* BLOCK 1: HERO TREASURY SUMMARY CARD */}
+              <section className="rounded-[22px] border border-[#eaeceb] bg-white shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
+                <div className="p-6 sm:p-7">
+                  <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+                    <div>
+                      <p className="text-xs font-medium text-[#6d7774]">Total treasury</p>
+                      <div className="mt-1.5 flex items-baseline gap-2">
+                        <p className="tnum font-display text-[44px] font-bold leading-none tracking-[-0.04em] text-[var(--ink)] sm:text-[48px]">
+                          {formatUsd(altana?.balances?.usdt)}
+                        </p>
+                        <span className="font-mono text-xs font-semibold text-[#737e7a]">USDT</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href="/till"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(17,21,20,0.12)] transition-colors hover:bg-[#232a27]"
+                      >
+                        <QrCode className="h-3.5 w-3.5" />
+                        Charge customer
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setTab('cashout')}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[#c8d0cc] hover:bg-[#fafbfa]"
+                      >
+                        <Landmark className="h-3.5 w-3.5 text-[#525c59]" />
+                        Bank
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Clean 3-column Treasury Breakdown Strip */}
+                  <div className="mt-6 grid grid-cols-3 divide-x divide-[#e9ecea] rounded-2xl bg-[#f7f9f8] px-2 py-3">
+                    <div className="px-3">
+                      <p className="text-[11px] font-medium text-[#737e7a]">NGN value</p>
+                      <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
+                        {ngnEquivalent !== null ? formatNgn(ngnEquivalent) : '—'}
+                      </p>
+                    </div>
+                    <div className="px-3">
+                      <p className="text-[11px] font-medium text-[#737e7a]">Celo Naira</p>
+                      <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
+                        {formatNgn(altana?.balances?.cngn)}
+                      </p>
+                    </div>
+                    <div className="px-3">
+                      <p className="text-[11px] font-medium text-[#737e7a]">Gas balance</p>
+                      <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
+                        {altana?.balances ? `${Number(altana.balances.celo).toFixed(2)} CELO` : '—'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Clean Row 1: Altana Smart Treasury */}
+                <div className="flex items-center justify-between border-t border-[#f0f2f1] px-6 py-3.5 text-[13.5px] sm:px-7">
+                  <span className="text-[#525c59]">Altana smart treasury</span>
+                  {altana?.walletAddress ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => copyValue('treasury', altana.walletAddress!)}
+                        title="Copy treasury address"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 font-mono text-[12.5px] font-semibold text-[var(--ink)] transition-colors hover:bg-[#f4f6f5]"
+                      >
+                        {shortAddr(altana.walletAddress)}
+                        {copiedKey === 'treasury' ? (
+                          <Check className="h-3.5 w-3.5 text-[var(--brand)]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 text-[#8a9490]" />
+                        )}
+                      </button>
+                      <a
+                        href={altana.explorerUrl ?? `https://celoscan.io/address/${altana.walletAddress}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="View on Celoscan"
+                        aria-label="View on Celoscan"
+                        className="grid h-7 w-7 place-items-center rounded-lg text-[#8a9490] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ) : (
+                    <span className="font-mono text-xs font-medium text-[#737e7a]">Celo 42220</span>
                   )}
                 </div>
 
@@ -507,29 +626,33 @@ export function DashboardClient({
                 <button
                   type="button"
                   onClick={() => setTab('agent')}
-                  className="flex w-full cursor-pointer items-center justify-between border-t border-[#f0f2f1] px-6 py-4 text-left text-[13.5px] transition-colors hover:bg-[#fafbfa] sm:px-7"
+                  className="flex w-full cursor-pointer items-center justify-between border-t border-[#f0f2f1] px-6 py-3.5 text-left text-[13.5px] transition-colors hover:bg-[#fafbfa] sm:px-7"
                 >
                   <span className="text-[#525c59]">AI agent spend guard</span>
-                  <span className="inline-flex items-center gap-2 font-semibold text-[var(--ink)]">
-                    <span className="tnum">
+                  <span className="inline-flex items-center gap-3">
+                    <span className="tnum inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--brand)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
                       {liveSessionCount > 0 ? `${liveSessionCount} active key` : '5-layer active'}
                     </span>
-                    <span className="inline-flex items-center text-[13px] font-semibold text-[var(--ink)]">
-                      Manage <ChevronRight className="ml-0.5 h-3.5 w-3.5 text-[#737e7a]" />
+                    <span className="inline-flex items-center text-[13px] font-medium text-[#697370]">
+                      Manage <ChevronRight className="ml-0.5 h-3.5 w-3.5 text-[#8a9490]" />
                     </span>
                   </span>
                 </button>
               </section>
 
-              {/* BLOCK 2: 4 MINIMAL ACTION CARDS */}
+              {/* BLOCK 2: 4 TACTILE ACTION CARDS */}
               <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
                 <Link
                   href="/till"
-                  className="group rounded-[18px] border border-[#ebebea] bg-white p-5 shadow-[0_2px_10px_rgba(17,21,20,0.025)] transition-all hover:border-[#d5dcd8] hover:shadow-[0_6px_20px_rgba(17,21,20,0.05)]"
+                  className="group rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--brand-soft)] group-hover:text-[var(--brand)]">
-                    <QrCode className="h-[18px] w-[18px]" strokeWidth={1.85} />
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--ink)] group-hover:text-white">
+                      <QrCode className="h-[18px] w-[18px]" strokeWidth={1.85} />
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[#b5bdb9] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
+                  </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">Checkout</p>
                   <p className="mt-0.5 text-[12px] text-[#737e7a]">Ring up a sale</p>
                 </Link>
@@ -537,35 +660,44 @@ export function DashboardClient({
                 <button
                   type="button"
                   onClick={() => setTab('cashout')}
-                  className="group cursor-pointer rounded-[18px] border border-[#ebebea] bg-white p-5 text-left shadow-[0_2px_10px_rgba(17,21,20,0.025)] transition-all hover:border-[#d5dcd8] hover:shadow-[0_6px_20px_rgba(17,21,20,0.05)]"
+                  className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--brand-soft)] group-hover:text-[var(--brand)]">
-                    <Landmark className="h-[18px] w-[18px]" strokeWidth={1.85} />
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--ink)] group-hover:text-white">
+                      <Landmark className="h-[18px] w-[18px]" strokeWidth={1.85} />
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[#b5bdb9] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
+                  </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">Bank</p>
-                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Deposit &amp; cash out</p>
+                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Naira in &amp; out</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTab('agent')}
-                  className="group cursor-pointer rounded-[18px] border border-[#ebebea] bg-white p-5 text-left shadow-[0_2px_10px_rgba(17,21,20,0.025)] transition-all hover:border-[#d5dcd8] hover:shadow-[0_6px_20px_rgba(17,21,20,0.05)]"
+                  className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--brand-soft)] group-hover:text-[var(--brand)]">
-                    <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.85} />
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--ink)] group-hover:text-white">
+                      <Sparkles className="h-[18px] w-[18px]" strokeWidth={1.85} />
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[#b5bdb9] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
+                  </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">AI agent</p>
-                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Spend cap &amp; bills</p>
+                  <p className="mt-0.5 text-[12px] text-[#737e7a]">Spend caps &amp; bills</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setTab('shop')}
-                  className="group cursor-pointer rounded-[18px] border border-[#ebebea] bg-white p-5 text-left shadow-[0_2px_10px_rgba(17,21,20,0.025)] transition-all hover:border-[#d5dcd8] hover:shadow-[0_6px_20px_rgba(17,21,20,0.05)]"
+                  className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--brand-soft)] group-hover:text-[var(--brand)]">
-                    <Store className="h-[18px] w-[18px]" strokeWidth={1.85} />
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#f3f5f4] text-[var(--ink)] transition-colors group-hover:bg-[var(--ink)] group-hover:text-white">
+                      <Store className="h-[18px] w-[18px]" strokeWidth={1.85} />
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-[#b5bdb9] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
+                  </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">My shop</p>
                   <p className="mt-0.5 text-[12px] text-[#737e7a]">
                     {shops.length === 0 ? 'Set up your shop' : `${shops.length} shop · ${suppliers.length} suppliers`}
@@ -574,52 +706,71 @@ export function DashboardClient({
               </section>
 
               {/* BLOCK 3: CLEAN RECENT ACTIVITY LIST */}
-              <section className="rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
+              <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
                 <div className="flex items-center justify-between">
                   <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent activity</h2>
                   <Link
                     href="/proof"
-                    className="inline-flex items-center text-[13px] font-medium text-[#525c59] hover:text-[var(--ink)]"
+                    className="inline-flex items-center text-[13px] font-medium text-[#697370] transition-colors hover:text-[var(--ink)]"
                   >
                     See all <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
                   </Link>
                 </div>
 
                 {proofs.length === 0 ? (
-                  <div className="mt-5 rounded-2xl bg-[#f8f9f8] px-5 py-8 text-center">
+                  <div className="mt-5 rounded-2xl bg-[#f7f9f8] px-5 py-8 text-center">
                     <p className="text-[13.5px] font-medium text-[var(--ink)]">No activity yet</p>
                     <p className="mt-1 text-xs text-[#737e7a]">
                       Ring up a sale in Checkout or register your shop to see live Celo receipts here.
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-4 space-y-1">
-                    {proofs.slice(0, 5).map((item) => (
-                      <a
-                        key={item.id}
-                        href={`https://celoscan.io/tx/${item.txHash}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-[#f6f7f6]"
-                      >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#e7f5ee] text-[var(--brand)]">
-                            <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
-                              {item.label}
-                            </p>
-                            <p className="mt-0.5 text-[12px] text-[#737e7a]">
-                              {formatActivityTime(item.createdAt) || shortAddr(item.txHash)}
-                            </p>
+                  <div className="mt-4 divide-y divide-[#f2f4f3]">
+                    {proofs.slice(0, 5).map((item) => {
+                      const { Icon, tileClass } = getActivityMeta(item.kind);
+                      const timeStr = formatActivityTime(item.createdAt);
+                      return (
+                        <a
+                          key={item.id}
+                          href={`https://celoscan.io/tx/${item.txHash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-[#f7f9f8]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <span
+                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tileClass}`}
+                            >
+                              <Icon className="h-4 w-4" strokeWidth={1.9} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                                {cleanActivityLabel(item.label)}
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
+                                {timeStr && <span>{timeStr}</span>}
+                                {timeStr && <span aria-hidden="true">·</span>}
+                                <span className="font-mono text-[11.5px]">{shortAddr(item.txHash)}</span>
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                        <span className="tnum shrink-0 font-mono text-[13.5px] font-semibold text-[var(--brand)]">
-                          {item.amountLabel ?? 'Verified ✓'}
-                        </span>
-                      </a>
-                    ))}
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            {item.amountLabel ? (
+                              <span className="tnum font-mono text-[13.5px] font-semibold text-[var(--brand)]">
+                                {item.amountLabel}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
+                                <Check className="h-3 w-3" strokeWidth={2.6} />
+                                Verified
+                              </span>
+                            )}
+                            <ExternalLink className="h-3.5 w-3.5 text-[#c0c8c4] transition-colors group-hover:text-[var(--ink)]" />
+                          </div>
+                        </a>
+                      );
+                    })}
                   </div>
                 )}
               </section>
