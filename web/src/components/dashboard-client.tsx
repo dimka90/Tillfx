@@ -10,6 +10,7 @@ import {
   Ban,
   Check,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
@@ -165,6 +166,7 @@ function cleanActivityLabel(label: string): string {
   return label
     .replace(/\s+at\s+0x[a-fA-F0-9]{10,}/g, '')
     .replace(/\s+on Celo Mainnet$/i, '')
+    .replace(/\((\d+\.\d{3,})\)/g, (_, num) => `($${Number(num).toFixed(2)})`)
     .trim();
 }
 
@@ -219,6 +221,7 @@ export function DashboardClient({
 }) {
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [agentView, setAgentView] = useState<'chat' | 'guardrails'>('chat');
+  const [activityPage, setActivityPage] = useState(1);
 
   const [shops, setShops] = useState<Shop[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -713,75 +716,119 @@ export function DashboardClient({
                 </button>
               </section>
 
-              {/* BLOCK 3: CLEAN RECENT ACTIVITY LIST */}
-              <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent activity</h2>
-                  <Link
-                    href="/proof"
-                    className="inline-flex items-center text-[13px] font-medium text-[#697370] transition-colors hover:text-[var(--ink)]"
-                  >
-                    See all <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
-                  </Link>
-                </div>
+              {/* BLOCK 3: CLEAN PAGINATED RECENT ACTIVITY LIST (FITS CLEANLY IN VIEWPORT) */}
+              {(() => {
+                const pageSize = 3;
+                const totalPages = Math.max(1, Math.ceil(proofs.length / pageSize));
+                const safePage = Math.min(activityPage, totalPages);
+                const startIdx = (safePage - 1) * pageSize;
+                const visibleProofs = proofs.slice(startIdx, startIdx + pageSize);
 
-                {proofs.length === 0 ? (
-                  <div className="mt-5 rounded-2xl bg-[#f7f9f8] px-5 py-8 text-center">
-                    <p className="text-[13.5px] font-medium text-[var(--ink)]">No activity yet</p>
-                    <p className="mt-1 text-xs text-[#737e7a]">
-                      Ring up a sale in Checkout or register your shop to see live Celo receipts here.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="mt-4 divide-y divide-[#f2f4f3]">
-                    {proofs.slice(0, 5).map((item) => {
-                      const { Icon, tileClass } = getActivityMeta(item.kind);
-                      const timeStr = formatActivityTime(item.createdAt);
-                      return (
-                        <a
-                          key={item.id}
-                          href={`https://celoscan.io/tx/${item.txHash}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3.5 transition-colors hover:bg-[#f7f9f8]"
-                        >
-                          <div className="flex min-w-0 items-center gap-3.5">
-                            <span
-                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tileClass}`}
-                            >
-                              <Icon className="h-4 w-4" strokeWidth={1.9} />
+                return (
+                  <section className="rounded-[22px] border border-[#eaeceb] bg-white p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent activity</h2>
+                      <Link
+                        href="/proof"
+                        className="inline-flex items-center text-[13px] font-medium text-[#697370] transition-colors hover:text-[var(--ink)]"
+                      >
+                        See all <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+
+                    {proofs.length === 0 ? (
+                      <div className="mt-4 rounded-2xl bg-[#f7f9f8] px-5 py-7 text-center">
+                        <p className="text-[13.5px] font-medium text-[var(--ink)]">No activity yet</p>
+                        <p className="mt-1 text-xs text-[#737e7a]">
+                          Ring up a sale in Checkout or register your shop to see live Celo receipts here.
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mt-3 divide-y divide-[#f2f4f3]">
+                          {visibleProofs.map((item) => {
+                            const { Icon, tileClass } = getActivityMeta(item.kind);
+                            const timeStr = formatActivityTime(item.createdAt);
+                            return (
+                              <a
+                                key={item.id}
+                                href={`https://celoscan.io/tx/${item.txHash}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-[#f7f9f8]"
+                              >
+                                <div className="flex min-w-0 items-center gap-3.5">
+                                  <span
+                                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${tileClass}`}
+                                  >
+                                    <Icon className="h-4 w-4" strokeWidth={1.9} />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                                      {cleanActivityLabel(item.label)}
+                                    </p>
+                                    <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
+                                      {timeStr && <span>{timeStr}</span>}
+                                      {timeStr && <span aria-hidden="true">·</span>}
+                                      <span className="font-mono text-[11.5px]">{shortAddr(item.txHash)}</span>
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-2">
+                                  {item.amountLabel ? (
+                                    <span className="tnum font-mono text-[13.5px] font-semibold text-[var(--brand)]">
+                                      {item.amountLabel}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
+                                      <Check className="h-3 w-3" strokeWidth={2.6} />
+                                      Verified
+                                    </span>
+                                  )}
+                                  <ExternalLink className="h-3.5 w-3.5 text-[#c0c8c4] transition-colors group-hover:text-[var(--ink)]" />
+                                </div>
+                              </a>
+                            );
+                          })}
+                        </div>
+
+                        {totalPages > 1 && (
+                          <div className="mt-3 flex items-center justify-between border-t border-[#f0f2f1] pt-3 text-xs text-[#6d7774]">
+                            <span className="tnum">
+                              Showing {startIdx + 1}–{Math.min(startIdx + pageSize, proofs.length)} of{' '}
+                              {proofs.length}
                             </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
-                                {cleanActivityLabel(item.label)}
-                              </p>
-                              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
-                                {timeStr && <span>{timeStr}</span>}
-                                {timeStr && <span aria-hidden="true">·</span>}
-                                <span className="font-mono text-[11.5px]">{shortAddr(item.txHash)}</span>
-                              </p>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                                aria-label="Previous activity page"
+                                className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="tnum min-w-[44px] text-center font-mono text-[11.5px] font-medium text-[var(--ink)]">
+                                {safePage} / {totalPages}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setActivityPage((p) => Math.min(totalPages, p + 1))}
+                                aria-label="Next activity page"
+                                className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              </button>
                             </div>
                           </div>
-
-                          <div className="flex shrink-0 items-center gap-2">
-                            {item.amountLabel ? (
-                              <span className="tnum font-mono text-[13.5px] font-semibold text-[var(--brand)]">
-                                {item.amountLabel}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
-                                <Check className="h-3 w-3" strokeWidth={2.6} />
-                                Verified
-                              </span>
-                            )}
-                            <ExternalLink className="h-3.5 w-3.5 text-[#c0c8c4] transition-colors group-hover:text-[var(--ink)]" />
-                          </div>
-                        </a>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+                        )}
+                      </>
+                    )}
+                  </section>
+                );
+              })()}
             </div>
           )}
 
@@ -808,20 +855,9 @@ export function DashboardClient({
 
           {/* ==================== VIEW 3: AI AGENT (CONVERSATIONAL TREASURY + ALTANA GUARDRAILS) ==================== */}
           {tab === 'agent' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
-                    AI agent
-                  </h1>
-                  <p className="mt-0.5 text-[13px] text-[#6d7774]">
-                    {agentView === 'chat'
-                      ? 'ERC-8004 #10199 · Guarded by Altana EIP-7702'
-                      : 'Spending limits and on-chain guardrails enforced by Altana EIP-7702.'}
-                  </p>
-                </div>
-
-                {/* Compact Inline Segmented Pill (Zero clutter over the open canvas) */}
+            <div className="space-y-5">
+              {/* Clean Centered Pill Switch — Zero redundant page header above open canvas */}
+              <div className="flex justify-center">
                 <div
                   role="tablist"
                   aria-label="AI agent view"
@@ -832,13 +868,13 @@ export function DashboardClient({
                     role="tab"
                     aria-selected={agentView === 'chat'}
                     onClick={() => setAgentView('chat')}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-[13.5px] font-semibold transition-all ${
                       agentView === 'chat'
-                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_5px_rgba(17,21,20,0.08)]'
                         : 'text-[#626d69] hover:text-[var(--ink)]'
                     }`}
                   >
-                    <Sparkles className={`h-3.5 w-3.5 ${agentView === 'chat' ? 'text-[var(--brand)]' : ''}`} />
+                    <Sparkles className={`h-4 w-4 ${agentView === 'chat' ? 'text-[var(--brand)]' : ''}`} />
                     Chat
                   </button>
                   <button
@@ -846,13 +882,13 @@ export function DashboardClient({
                     role="tab"
                     aria-selected={agentView === 'guardrails'}
                     onClick={() => setAgentView('guardrails')}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-[13.5px] font-semibold transition-all ${
                       agentView === 'guardrails'
-                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_5px_rgba(17,21,20,0.08)]'
                         : 'text-[#626d69] hover:text-[var(--ink)]'
                     }`}
                   >
-                    <ShieldCheck className={`h-3.5 w-3.5 ${agentView === 'guardrails' ? 'text-[var(--brand)]' : ''}`} />
+                    <ShieldCheck className={`h-4 w-4 ${agentView === 'guardrails' ? 'text-[var(--brand)]' : ''}`} />
                     Guardrails
                   </button>
                 </div>
