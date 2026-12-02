@@ -12,6 +12,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
@@ -68,6 +69,7 @@ export function TillClient() {
   const [activeCheckoutUrl, setActiveCheckoutUrl] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [salesPage, setSalesPage] = useState(1);
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,7 +95,7 @@ export function TillClient() {
           list.some((s) => s.slug === prev) ? prev : list[0].slug,
         );
       }
-      setOrders((ordersRes.orders ?? []).slice(0, 8));
+      setOrders((ordersRes.orders ?? []).slice(0, 30));
       if (fxRes?.ngnPerUsdt) {
         setNgnPerUsdt(Number(fxRes.ngnPerUsdt));
       }
@@ -471,82 +473,126 @@ export function TillClient() {
         </form>
       )}
 
-      {/* CARD 2: CLEAN RECENT SALES (2-decimal USDT, status dot, clickable chevron) */}
-      <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent sales</h2>
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            aria-label="Refresh sales"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#6d7774] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--brand)]' : ''}`} />
-            Refresh
-          </button>
-        </div>
+      {/* CARD 2: CLEAN PAGINATED RECENT SALES (3 per page — fits cleanly in viewport) */}
+      {(() => {
+        const pageSize = 3;
+        const totalPages = Math.max(1, Math.ceil(orders.length / pageSize));
+        const safePage = Math.min(salesPage, totalPages);
+        const startIdx = (safePage - 1) * pageSize;
+        const visibleOrders = orders.slice(startIdx, startIdx + pageSize);
 
-        {orders.length === 0 ? (
-          <div className="mt-4 rounded-2xl bg-[#f8f9f8] px-5 py-7 text-center">
-            <p className="text-[13.5px] font-medium text-[var(--ink)]">No sales yet</p>
-            <p className="mt-1 text-xs text-[#737e7a]">
-              Enter an amount above to generate your first customer QR code.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-3 divide-y divide-[#f2f4f3]">
-            {orders.map((ord) => {
-              const paid = ord.status === 'paid' || ord.status === 'swept';
-              return (
-                <Link
-                  key={ord.id}
-                  href={`/pay/${ord.id}`}
-                  className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3.5 transition-colors hover:bg-[#f7f9f8]"
-                >
-                  <div className="flex min-w-0 items-center gap-3.5">
-                    <span
-                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
-                        paid
-                          ? 'bg-[#e7f5ee] text-[var(--brand)]'
-                          : 'bg-[#f3f5f4] text-[#6d7774]'
-                      }`}
-                    >
-                      <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
+        return (
+          <section className="rounded-[22px] border border-[#eaeceb] bg-white p-5 sm:p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">Recent sales</h2>
+              <button
+                type="button"
+                onClick={() => void loadData()}
+                aria-label="Refresh sales"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#6d7774] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[var(--brand)]' : ''}`} />
+                Refresh
+              </button>
+            </div>
+
+            {orders.length === 0 ? (
+              <div className="mt-4 rounded-2xl bg-[#f8f9f8] px-5 py-7 text-center">
+                <p className="text-[13.5px] font-medium text-[var(--ink)]">No sales yet</p>
+                <p className="mt-1 text-xs text-[#737e7a]">
+                  Enter an amount above to generate your first customer QR code.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="mt-3 divide-y divide-[#f2f4f3]">
+                  {visibleOrders.map((ord) => {
+                    const paid = ord.status === 'paid' || ord.status === 'swept';
+                    return (
+                      <Link
+                        key={ord.id}
+                        href={`/pay/${ord.id}`}
+                        className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-[#f7f9f8]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span
+                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                              paid
+                                ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                                : 'bg-[#f3f5f4] text-[#6d7774]'
+                            }`}
+                          >
+                            <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                              {ord.description}
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  paid ? 'bg-[var(--brand)]' : 'bg-[#d9a23b]'
+                                }`}
+                              />
+                              <span>{paid ? 'Paid' : 'Pending'}</span>
+                              <span>·</span>
+                              <span className="font-mono text-[11px]">#{ord.reference}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <div className="tnum text-right">
+                            <p className="font-mono text-[13.5px] font-semibold text-[var(--ink)]">
+                              ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
+                            </p>
+                            <p className="font-mono text-[11.5px] text-[#737e7a]">
+                              {formatUsdt2(ord.amountUsdtMinor)} USDT
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 text-[#b3bcb8] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="mt-3 flex items-center justify-between border-t border-[#f0f2f1] pt-3 text-xs text-[#6d7774]">
+                    <span className="tnum">
+                      Showing {startIdx + 1}–{Math.min(startIdx + pageSize, orders.length)} of{' '}
+                      {orders.length}
                     </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
-                        {ord.description}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            paid ? 'bg-[var(--brand)]' : 'bg-[#d9a23b]'
-                          }`}
-                        />
-                        <span>{paid ? 'Paid' : 'Pending'}</span>
-                        <span>·</span>
-                        <span className="font-mono text-[11px]">#{ord.reference}</span>
-                      </p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setSalesPage((p) => Math.max(1, p - 1))}
+                        aria-label="Previous sales page"
+                        className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="tnum min-w-[44px] text-center font-mono text-[11.5px] font-medium text-[var(--ink)]">
+                        {safePage} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setSalesPage((p) => Math.min(totalPages, p + 1))}
+                        aria-label="Next sales page"
+                        className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-2.5">
-                    <div className="tnum text-right">
-                      <p className="font-mono text-[13.5px] font-semibold text-[var(--ink)]">
-                        ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
-                      </p>
-                      <p className="font-mono text-[11.5px] text-[#737e7a]">
-                        {formatUsdt2(ord.amountUsdtMinor)} USDT
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-[#b3bcb8] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })()}
     </div>
   );
 }
