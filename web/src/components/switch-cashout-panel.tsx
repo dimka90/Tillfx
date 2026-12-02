@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   Building2,
   Check,
@@ -56,12 +57,21 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'B';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export function SwitchCashoutPanel({
   destinationWallet = null,
   merchantName = 'TillFX Merchant',
+  availableUsdt = null,
 }: {
   destinationWallet?: string | null;
   merchantName?: string;
+  availableUsdt?: string | null;
 }) {
   const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
   const [configured, setConfigured] = useState<boolean>(true);
@@ -112,7 +122,6 @@ export function SwitchCashoutPanel({
     void loadSwitch();
   }, [loadSwitch]);
 
-  // Close searchable bank dropdown on outside click or Escape
   useEffect(() => {
     if (!bankOpen) return;
     function onPointerDown(e: MouseEvent) {
@@ -133,7 +142,6 @@ export function SwitchCashoutPanel({
 
   const filteredBanks = useMemo(() => {
     const q = bankQuery.trim().toLowerCase();
-    // If query exactly matches currently selected bank, show full list so user can switch easily
     if (!q || (selectedBank && q === selectedBank.name.toLowerCase())) {
       return banks;
     }
@@ -173,7 +181,6 @@ export function SwitchCashoutPanel({
     }
   }, []);
 
-  // Auto-verify NUBAN as soon as bank + 10-digit account number are ready
   useEffect(() => {
     if (mode !== 'withdraw') return;
     if (!selectedBank || accountNumber.length !== 10) return;
@@ -193,6 +200,9 @@ export function SwitchCashoutPanel({
     rates?.offrampNgnPerUsdt && withdrawUsdtNum > 0
       ? withdrawUsdtNum * rates.offrampNgnPerUsdt
       : null;
+
+  const availableUsdtNum =
+    availableUsdt !== null && Number.isFinite(Number(availableUsdt)) ? Number(availableUsdt) : null;
 
   function copyValue(key: string, value: string) {
     void navigator.clipboard.writeText(value);
@@ -278,7 +288,7 @@ export function SwitchCashoutPanel({
 
   if (!configured) {
     return (
-      <div className="rounded-[20px] border border-[#ebebea] bg-white p-6">
+      <div className="rounded-[22px] border border-[#ebebea] bg-white p-6">
         <p className="rounded-xl bg-[var(--warn-soft)] px-4 py-3 text-xs font-medium text-[var(--warn)]">
           Add <code className="font-mono">SWITCH_API_KEY</code> to <code className="font-mono">.env</code> to
           enable live Nigerian bank deposits and withdrawals.
@@ -288,8 +298,8 @@ export function SwitchCashoutPanel({
   }
 
   return (
-    <div className="space-y-5">
-      {/* APPLE / WISE-STYLE RECESSED SEGMENTED CONTROL (ZERO HARSH WIREFRAME BORDER) */}
+    <div className="space-y-4">
+      {/* RECESSED SEGMENTED CONTROL */}
       <div className="flex items-center gap-2.5">
         <div
           role="tablist"
@@ -343,11 +353,11 @@ export function SwitchCashoutPanel({
         </button>
       </div>
 
-      {/* ==================== MODE 1: DEPOSIT NAIRA (NGN -> CELO USDT) ==================== */}
+      {/* ==================== MODE 1: DEPOSIT NAIRA ==================== */}
       {mode === 'deposit' && (
         <>
           {onramp ? (
-            <section className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
+            <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -370,12 +380,11 @@ export function SwitchCashoutPanel({
                   Transfer exact Naira from your bank app
                 </h2>
                 <p className="mt-1 text-xs text-[#6d7774]">
-                  Send from GTBank, OPay, Kuda, Access, or any Nigerian bank. USDT credits
-                  automatically to your Celo wallet.
+                  Pay from any Nigerian bank app. USDT settles straight into your Celo wallet.
                 </p>
               </div>
 
-              <div className="divide-y divide-[#eef1ef] rounded-2xl border border-[#e6eae8] bg-[#fafbfa] px-5">
+              <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5">
                 <div className="flex items-center justify-between py-3.5 text-sm">
                   <span className="text-[#6d7774]">Bank</span>
                   <span className="font-semibold text-[var(--ink)]">
@@ -415,14 +424,14 @@ export function SwitchCashoutPanel({
                 )}
 
                 <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">Exact amount to send</span>
+                  <span className="text-[#6d7774]">Exact amount</span>
                   <span className="tnum font-display text-lg font-bold text-[var(--ink)]">
                     ₦{onramp.amountNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">You receive (Celo)</span>
+                  <span className="text-[#6d7774]">You receive</span>
                   <span className="tnum font-mono font-bold text-[var(--brand)]">
                     {onramp.expectedUsdt
                       ? `${onramp.expectedUsdt.toFixed(2)} USDT`
@@ -436,13 +445,13 @@ export function SwitchCashoutPanel({
               {onramp.expiresAt && (
                 <p className="flex items-center gap-1.5 text-xs text-[#737e7a]">
                   <Clock className="h-3.5 w-3.5" />
-                  Account expires at {new Date(onramp.expiresAt).toLocaleTimeString()} · Ref{' '}
-                  <span className="font-mono">{onramp.reference}</span>
+                  Expires at {new Date(onramp.expiresAt).toLocaleTimeString()} · Ref{' '}
+                  <span className="font-mono">{onramp.reference.slice(0, 8)}</span>
                 </p>
               )}
 
               {error && (
-                <div className="flex items-center gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
+                <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -452,7 +461,7 @@ export function SwitchCashoutPanel({
                 type="button"
                 disabled={busy === 'status'}
                 onClick={() => void handleCheckDepositStatus()}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--ink)] py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand)] disabled:opacity-50"
+                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.2)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
               >
                 {busy === 'status' ? (
                   <>
@@ -466,74 +475,95 @@ export function SwitchCashoutPanel({
           ) : (
             <form
               onSubmit={handleDepositSubmit}
-              className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]"
+              className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7"
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="deposit-ngn" className="text-xs font-medium text-[#525c59]">
-                    Amount to deposit (Naira)
-                  </label>
-                  {rates?.onrampNgnPerUsdt && (
-                    <span className="tnum font-mono text-[11.5px] text-[#6d7774]">
-                      1 USDT = ₦{rates.onrampNgnPerUsdt.toFixed(2)}
+              {/* UNIFIED TWO-HALF WISE-STYLE CONVERSION BOX */}
+              <div className="overflow-hidden rounded-[18px] border border-[#e6eae8] bg-[#f8faf9]">
+                {/* Top Half — You send NGN */}
+                <div className="bg-white p-5">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor="deposit-ngn" className="font-medium text-[#697370]">
+                      You send
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {DEPOSIT_PRESETS.map((preset) => {
+                        const active = depositNgn === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setDepositNgn(preset)}
+                            className={`tnum cursor-pointer rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition-all ${
+                              active
+                                ? 'bg-[#eef8f3] text-[var(--brand-hover)] ring-1 ring-[var(--brand)]/40'
+                                : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            ₦{Number(preset) >= 1000 ? `${Number(preset) / 1000}k` : preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      <span className="font-display text-3xl font-bold text-[#9aa3a0]">₦</span>
+                      <input
+                        id="deposit-ngn"
+                        required
+                        type="number"
+                        min="1000"
+                        step="500"
+                        value={depositNgn}
+                        onChange={(e) => setDepositNgn(e.target.value)}
+                        className="tnum w-full bg-transparent font-display text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
+                      />
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#f4f6f5] px-3 py-1.5 font-mono text-xs font-bold text-[var(--ink)]">
+                      NGN
+                    </span>
+                  </div>
+                </div>
+
+                {/* Seam Rate Connector */}
+                <div className="relative flex items-center justify-between border-y border-[#edf1ef] bg-[#f7f9f8] px-5 py-2 text-[11.5px]">
+                  <span className="inline-flex items-center gap-2 text-[#697370]">
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[var(--brand)] shadow-2xs ring-1 ring-[#e2e7e4]">
+                      <ArrowDown className="h-3 w-3" />
+                    </span>
+                    {rates?.onrampNgnPerUsdt ? (
+                      <span className="tnum font-mono">
+                        1 USDT = <strong className="font-semibold text-[var(--ink)]">₦{rates.onrampNgnPerUsdt.toFixed(2)}</strong>
+                      </span>
+                    ) : (
+                      <span>Live Switch rate</span>
+                    )}
+                  </span>
+                  {destinationWallet && (
+                    <span className="font-mono text-[11px] text-[#697370]">
+                      To {shortAddr(destinationWallet)}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[#e0e4e2] bg-[#fafbfa] px-4 py-3 focus-within:border-[var(--brand)] focus-within:bg-white">
-                  <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                    <span className="font-display text-3xl font-bold text-[#8a9490]">₦</span>
-                    <input
-                      id="deposit-ngn"
-                      required
-                      type="number"
-                      min="1000"
-                      step="500"
-                      value={depositNgn}
-                      onChange={(e) => setDepositNgn(e.target.value)}
-                      className="tnum w-full bg-transparent font-display text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
-                    />
+                {/* Bottom Half — You receive USDT */}
+                <div className="flex items-center justify-between px-5 py-4">
+                  <div>
+                    <p className="text-xs font-medium text-[#697370]">You receive on Celo</p>
+                    <p className="tnum mt-1 font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+                      {estimatedDepositUsdt ? `$${estimatedDepositUsdt.toFixed(2)}` : '$0.00'}
+                    </p>
                   </div>
-                  <span className="rounded-full bg-white px-3 py-1 font-mono text-xs font-bold text-[var(--ink)] ring-1 ring-[#e6eae8]">
-                    NGN
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1.5 font-mono text-xs font-bold text-[var(--brand)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                    USDT
                   </span>
                 </div>
-
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  {DEPOSIT_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setDepositNgn(preset)}
-                      className={`tnum cursor-pointer rounded-xl py-2 font-mono text-xs font-semibold transition-colors ${
-                        depositNgn === preset
-                          ? 'bg-[var(--ink)] text-white'
-                          : 'bg-[#f4f6f5] text-[#525c59] hover:bg-[#e9eeec] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      ₦{Number(preset).toLocaleString('en-NG')}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl bg-[#eef8f3]/80 px-4 py-3.5">
-                <div>
-                  <p className="text-[11.5px] text-[#525c59]">You receive in your Celo wallet</p>
-                  <p className="tnum mt-0.5 font-display text-2xl font-bold text-[var(--ink)]">
-                    {estimatedDepositUsdt ? `$${estimatedDepositUsdt.toFixed(2)}` : '$0.00'}{' '}
-                    <span className="font-mono text-xs font-semibold text-[var(--brand)]">USDT</span>
-                  </p>
-                </div>
-                {destinationWallet && (
-                  <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-[11px] text-[#525c59] ring-1 ring-[#dcebe3]">
-                    {shortAddr(destinationWallet)}
-                  </span>
-                )}
               </div>
 
               {error && (
-                <div className="flex items-center gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
+                <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -542,14 +572,17 @@ export function SwitchCashoutPanel({
               <button
                 type="submit"
                 disabled={busy === 'deposit' || depositNgnNum < 1000}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand)] disabled:opacity-50"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.22)] transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
               >
                 {busy === 'deposit' ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Generating bank account…
+                    <Loader2 className="h-4 w-4 animate-spin" /> Generating bank details…
                   </>
                 ) : (
-                  `Deposit ₦${depositNgnNum.toLocaleString('en-NG')} via bank transfer`
+                  <>
+                    <span>Deposit ₦{depositNgnNum.toLocaleString('en-NG')} via bank transfer</span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
                 )}
               </button>
             </form>
@@ -557,11 +590,11 @@ export function SwitchCashoutPanel({
         </>
       )}
 
-      {/* ==================== MODE 2: WITHDRAW TO BANK (CELO USDT -> NGN) ==================== */}
+      {/* ==================== MODE 2: WITHDRAW TO BANK ==================== */}
       {mode === 'withdraw' && (
         <>
           {offramp ? (
-            <section className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]">
+            <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Withdrawal quote locked
@@ -580,12 +613,12 @@ export function SwitchCashoutPanel({
                   Send Celo USDT to complete payout
                 </h2>
                 <p className="mt-1 text-xs text-[#6d7774]">
-                  Switch settles Naira directly to{' '}
+                  Switch settles Naira straight to{' '}
                   <strong className="text-[var(--ink)]">{accountName}</strong> ({selectedBank?.name}).
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#dcebe3] bg-[#eef8f3]/50 p-4">
+              <div className="rounded-2xl bg-[#f7f9f8] p-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-[#525c59]">Celo USDT deposit address</span>
                   <button
@@ -609,7 +642,7 @@ export function SwitchCashoutPanel({
                 </p>
               </div>
 
-              <div className="divide-y divide-[#eef1ef] rounded-2xl border border-[#e6eae8] bg-[#fafbfa] px-5 text-sm">
+              <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5 text-sm">
                 <div className="flex items-center justify-between py-3">
                   <span className="text-[#6d7774]">Send exact amount</span>
                   <span className="tnum font-mono font-bold text-[var(--ink)]">
@@ -617,7 +650,7 @@ export function SwitchCashoutPanel({
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-3">
-                  <span className="text-[#6d7774]">Bank receives</span>
+                  <span className="text-[#6d7774]">Recipient gets</span>
                   <span className="tnum font-display text-lg font-bold text-[var(--brand)]">
                     {offramp.destinationNgn
                       ? `₦${offramp.destinationNgn.toLocaleString('en-NG')}`
@@ -628,210 +661,248 @@ export function SwitchCashoutPanel({
                 </div>
                 <div className="flex items-center justify-between py-3 text-xs">
                   <span className="text-[#6d7774]">Reference</span>
-                  <span className="font-mono text-[var(--ink)]">{offramp.reference}</span>
+                  <span className="font-mono text-[var(--ink)]">{offramp.reference.slice(0, 8)}</span>
                 </div>
               </div>
             </section>
           ) : (
             <form
               onSubmit={handleWithdrawSubmit}
-              className="space-y-5 rounded-[20px] border border-[#ebebea] bg-white p-6 shadow-[0_2px_14px_rgba(17,21,20,0.03)]"
+              className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7"
             >
-              {/* AMOUNT SECTION */}
-              <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="withdraw-usdt" className="text-xs font-medium text-[#525c59]">
-                    Amount to withdraw (USDT)
-                  </label>
-                  {rates?.offrampNgnPerUsdt && (
-                    <span className="tnum font-mono text-[11.5px] text-[#6d7774]">
-                      1 USDT = ₦{rates.offrampNgnPerUsdt.toFixed(2)}
+              {/* UNIFIED TWO-HALF WISE-STYLE CONVERSION BOX (NO REPETITIVE STACKED BOXES) */}
+              <div className="overflow-hidden rounded-[18px] border border-[#e6eae8] bg-[#f8faf9]">
+                {/* Top Half — You withdraw USDT */}
+                <div className="bg-white p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label htmlFor="withdraw-usdt" className="font-medium text-[#697370]">
+                      You send
+                      {availableUsdtNum !== null && (
+                        <span className="ml-2 font-mono text-[11px] text-[#8a9490]">
+                          · Balance ${availableUsdtNum.toFixed(2)}
+                        </span>
+                      )}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {WITHDRAW_PRESETS.map((preset) => {
+                        const active = amountUsdt === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setAmountUsdt(preset)}
+                            className={`tnum cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-all ${
+                              active
+                                ? 'bg-[#eef8f3] text-[var(--brand-hover)] ring-1 ring-[var(--brand)]/40'
+                                : 'bg-[#f4f6f5] text-[#626d69] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            ${preset}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                      <span className="font-display text-3xl font-bold text-[#9aa3a0]">$</span>
+                      <input
+                        id="withdraw-usdt"
+                        required
+                        type="number"
+                        step="0.5"
+                        min="1"
+                        max="10000"
+                        value={amountUsdt}
+                        onChange={(e) => setAmountUsdt(e.target.value)}
+                        className="tnum w-full bg-transparent font-display text-[36px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
+                      />
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1.5 font-mono text-xs font-bold text-[var(--brand)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]" />
+                      USDT
                     </span>
+                  </div>
+                </div>
+
+                {/* Seam Rate Connector */}
+                <div className="flex items-center justify-between border-y border-[#edf1ef] bg-[#f7f9f8] px-5 py-2 text-[11.5px]">
+                  <span className="inline-flex items-center gap-2 text-[#697370]">
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[var(--brand)] shadow-2xs ring-1 ring-[#e2e7e4]">
+                      <ArrowDown className="h-3 w-3" />
+                    </span>
+                    {rates?.offrampNgnPerUsdt ? (
+                      <span className="tnum font-mono">
+                        1 USDT = <strong className="font-semibold text-[var(--ink)]">₦{rates.offrampNgnPerUsdt.toFixed(2)}</strong>
+                      </span>
+                    ) : (
+                      <span>Live Switch rate</span>
+                    )}
+                  </span>
+                  <span className="text-[11px] font-medium text-[var(--brand)]">Instant bank rail</span>
+                </div>
+
+                {/* Bottom Half — Recipient gets NGN */}
+                <div className="flex items-center justify-between px-5 py-4">
+                  <div>
+                    <p className="text-xs font-medium text-[#697370]">Recipient receives</p>
+                    <p className="tnum mt-1 font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+                      {estimatedWithdrawNgn
+                        ? `₦${estimatedWithdrawNgn.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        : '₦0.00'}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-white px-3 py-1.5 font-mono text-xs font-bold text-[var(--ink)] ring-1 ring-[#e6eae8]">
+                    NGN
+                  </span>
+                </div>
+              </div>
+
+              {/* SIDE-BY-SIDE BANK COMBOBOX + 10-DIGIT ACCOUNT NUMBER */}
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <div ref={comboboxRef} className="relative">
+                  <label htmlFor="bank-combobox" className="block text-xs font-medium text-[#525c59]">
+                    Bank
+                  </label>
+                  <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 transition-all focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
+                    <Building2 className="h-4 w-4 shrink-0 text-[#8a9490]" />
+                    <input
+                      id="bank-combobox"
+                      type="text"
+                      role="combobox"
+                      aria-expanded={bankOpen}
+                      aria-autocomplete="list"
+                      value={bankQuery}
+                      onFocus={() => setBankOpen(true)}
+                      onChange={(e) => {
+                        setBankQuery(e.target.value);
+                        setBankOpen(true);
+                        if (selectedBank && e.target.value !== selectedBank.name) {
+                          setSelectedBank(null);
+                          setAccountName(null);
+                          lastLookupRef.current = '';
+                        }
+                      }}
+                      placeholder={loading ? 'Loading banks…' : 'Search bank (OPay, GTBank…)'}
+                      className="min-w-0 flex-1 bg-transparent text-sm text-[var(--ink)] placeholder:text-[#9aa3a0] outline-none"
+                    />
+                    {bankQuery && (
+                      <button
+                        type="button"
+                        aria-label="Clear bank"
+                        onClick={() => {
+                          setBankQuery('');
+                          setSelectedBank(null);
+                          setAccountName(null);
+                          lastLookupRef.current = '';
+                          setBankOpen(true);
+                        }}
+                        className="cursor-pointer rounded-md p-0.5 text-[#8a9490] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Toggle bank list"
+                      onClick={() => setBankOpen((v) => !v)}
+                      className="cursor-pointer p-0.5 text-[#8a9490] hover:text-[var(--ink)]"
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${bankOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+
+                  {bankOpen && (
+                    <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-[#e2e7e4] bg-white p-1.5 shadow-[0_14px_38px_rgba(17,21,20,0.12)]">
+                      {filteredBanks.length === 0 ? (
+                        <p className="px-3 py-4 text-center text-xs text-[#737e7a]">
+                          {loading ? 'Loading 367 banks…' : 'No matching bank'}
+                        </p>
+                      ) : (
+                        filteredBanks.map((bank) => {
+                          const isSelected = selectedBank?.code === bank.code;
+                          return (
+                            <button
+                              key={bank.code}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBank(bank);
+                                setBankQuery(bank.name);
+                                setBankOpen(false);
+                                setAccountName(null);
+                                lastLookupRef.current = '';
+                              }}
+                              className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13.5px] transition-colors ${
+                                isSelected
+                                  ? 'bg-[#eef8f3] font-semibold text-[var(--brand-hover)]'
+                                  : 'text-[var(--ink)] hover:bg-[#f6f7f6]'
+                              }`}
+                            >
+                              <span className="truncate">{bank.name}</span>
+                              {isSelected && <Check className="h-4 w-4 shrink-0 text-[var(--brand)]" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
                   )}
                 </div>
 
-                <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[#e0e4e2] bg-[#fafbfa] px-4 py-3 focus-within:border-[var(--brand)] focus-within:bg-white">
-                  <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-                    <span className="font-display text-3xl font-bold text-[#8a9490]">$</span>
-                    <input
-                      id="withdraw-usdt"
-                      required
-                      type="number"
-                      step="0.5"
-                      min="1"
-                      max="10000"
-                      value={amountUsdt}
-                      onChange={(e) => setAmountUsdt(e.target.value)}
-                      className="tnum w-full bg-transparent font-display text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)] outline-none"
-                    />
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="nuban-input" className="text-xs font-medium text-[#525c59]">
+                      Account number
+                    </label>
+                    {busy === 'lookup' && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand)]">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Checking…
+                      </span>
+                    )}
                   </div>
-                  <span className="rounded-full bg-[#e7f5ee] px-3 py-1 font-mono text-xs font-bold text-[var(--brand)]">
-                    USDT
-                  </span>
-                </div>
-
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  {WITHDRAW_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setAmountUsdt(preset)}
-                      className={`tnum cursor-pointer rounded-xl py-2 font-mono text-xs font-semibold transition-colors ${
-                        amountUsdt === preset
-                          ? 'bg-[var(--ink)] text-white'
-                          : 'bg-[#f4f6f5] text-[#525c59] hover:bg-[#e9eeec] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      ${preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-2xl bg-[#eef8f3]/80 px-4 py-3">
-                <span className="inline-flex items-center gap-2 text-xs text-[#525c59]">
-                  <ArrowDown className="h-3.5 w-3.5 text-[var(--brand)]" />
-                  Recipient receives
-                </span>
-                <span className="tnum font-display text-xl font-bold text-[var(--ink)]">
-                  {estimatedWithdrawNgn
-                    ? `₦${estimatedWithdrawNgn.toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                    : '₦0.00'}
-                </span>
-              </div>
-
-              {/* SINGLE UNIFIED SEARCHABLE BANK COMBOBOX (NO DUPLICATE INPUTS OR NATIVE SELECT) */}
-              <div ref={comboboxRef} className="relative">
-                <label htmlFor="bank-combobox" className="block text-xs font-medium text-[#525c59]">
-                  Recipient bank
-                </label>
-                <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 focus-within:border-[var(--brand)] focus-within:ring-2 focus-within:ring-[var(--brand)]/10">
-                  <Building2 className="h-4 w-4 shrink-0 text-[#8a9490]" />
                   <input
-                    id="bank-combobox"
-                    type="text"
-                    role="combobox"
-                    aria-expanded={bankOpen}
-                    aria-autocomplete="list"
-                    value={bankQuery}
-                    onFocus={() => setBankOpen(true)}
+                    id="nuban-input"
+                    value={accountNumber}
                     onChange={(e) => {
-                      setBankQuery(e.target.value);
-                      setBankOpen(true);
-                      if (selectedBank && e.target.value !== selectedBank.name) {
-                        setSelectedBank(null);
+                      const next = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      setAccountNumber(next);
+                      if (next.length < 10) {
                         setAccountName(null);
                         lastLookupRef.current = '';
                       }
                     }}
-                    placeholder={
-                      loading
-                        ? 'Loading Nigerian banks…'
-                        : 'Type or choose your bank (GTBank, OPay, Kuda, Access…)'
-                    }
-                    className="min-w-0 flex-1 bg-transparent text-sm text-[var(--ink)] placeholder:text-[#9aa3a0] outline-none"
+                    placeholder="10-digit NUBAN"
+                    className="tnum mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-3.5 py-2.5 font-mono text-sm tracking-wider text-[var(--ink)] transition-all outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10"
                   />
-                  {bankQuery && (
-                    <button
-                      type="button"
-                      aria-label="Clear bank"
-                      onClick={() => {
-                        setBankQuery('');
-                        setSelectedBank(null);
-                        setAccountName(null);
-                        lastLookupRef.current = '';
-                        setBankOpen(true);
-                      }}
-                      className="cursor-pointer rounded-md p-0.5 text-[#8a9490] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Toggle bank list"
-                    onClick={() => setBankOpen((v) => !v)}
-                    className="cursor-pointer p-0.5 text-[#8a9490] hover:text-[var(--ink)]"
-                  >
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${bankOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
                 </div>
-
-                {bankOpen && (
-                  <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-[#e2e7e4] bg-white p-1.5 shadow-[0_14px_38px_rgba(17,21,20,0.12)]">
-                    {filteredBanks.length === 0 ? (
-                      <p className="px-3 py-4 text-center text-xs text-[#737e7a]">
-                        {loading ? 'Loading 367 banks…' : 'No matching Nigerian bank'}
-                      </p>
-                    ) : (
-                      filteredBanks.map((bank) => {
-                        const isSelected = selectedBank?.code === bank.code;
-                        return (
-                          <button
-                            key={bank.code}
-                            type="button"
-                            onClick={() => {
-                              setSelectedBank(bank);
-                              setBankQuery(bank.name);
-                              setBankOpen(false);
-                              setAccountName(null);
-                              lastLookupRef.current = '';
-                            }}
-                            className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13.5px] transition-colors ${
-                              isSelected
-                                ? 'bg-[#eef8f3] font-semibold text-[var(--brand-hover)]'
-                                : 'text-[var(--ink)] hover:bg-[#f6f7f6]'
-                            }`}
-                          >
-                            <span className="truncate">{bank.name}</span>
-                            {isSelected && <Check className="h-4 w-4 shrink-0 text-[var(--brand)]" />}
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
               </div>
 
-              {/* ACCOUNT NUMBER WITH AUTO-VERIFICATION */}
-              <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="nuban-input" className="text-xs font-medium text-[#525c59]">
-                    Account number (10 digits)
-                  </label>
-                  {busy === 'lookup' && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--brand)]">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Verifying account…
+              {/* POLISHED BENEFICIARY CONFIRMATION CARD (AVATAR + NAME + BANK + VERIFIED PILL) */}
+              {accountName && selectedBank && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#dcece4] bg-[#f4fbf7] px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--brand)] font-display text-xs font-bold text-white">
+                      {initialsFromName(accountName)}
                     </span>
-                  )}
-                </div>
-                <input
-                  id="nuban-input"
-                  value={accountNumber}
-                  onChange={(e) => {
-                    const next = e.target.value.replace(/\D/g, '').slice(0, 10);
-                    setAccountNumber(next);
-                    if (next.length < 10) {
-                      setAccountName(null);
-                      lastLookupRef.current = '';
-                    }
-                  }}
-                  placeholder="0123456789"
-                  className="tnum mt-1.5 w-full rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 font-mono text-sm tracking-wider text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                />
-
-                {accountName && (
-                  <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-[#eef8f3] px-3.5 py-2.5 text-xs font-medium text-[var(--brand-hover)]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                    <span className="font-semibold text-[var(--ink)]">{accountName}</span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                        {accountName}
+                      </p>
+                      <p className="tnum truncate text-xs text-[#626d69]">
+                        {selectedBank.name} · {accountNumber}
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)] ring-1 ring-[#d3eadf]">
+                    <Check className="h-3 w-3" strokeWidth={2.8} /> Verified
+                  </span>
+                </div>
+              )}
 
               {error && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
                   <span className="inline-flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 shrink-0" />
                     {error}
@@ -851,14 +922,22 @@ export function SwitchCashoutPanel({
               <button
                 type="submit"
                 disabled={busy === 'withdraw' || !selectedBank || !accountName || withdrawUsdtNum <= 0}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:text-white"
+                className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--brand)] px-5 py-3.5 text-[14.5px] font-semibold text-white shadow-[0_8px_22px_rgba(18,128,95,0.22)] transition-all hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:bg-[#cfd6d3] disabled:shadow-none"
               >
                 {busy === 'withdraw' ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" /> Creating withdrawal quote…
                   </>
-                ) : accountName ? (
-                  `Withdraw $${withdrawUsdtNum} to ${selectedBank?.name}`
+                ) : accountName && selectedBank ? (
+                  <>
+                    <span>
+                      Withdraw ${withdrawUsdtNum}
+                      {estimatedWithdrawNgn
+                        ? ` · ₦${estimatedWithdrawNgn.toLocaleString('en-NG', { maximumFractionDigits: 0 })}`
+                        : ''}
+                    </span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
                 ) : (
                   'Select bank & enter 10-digit account'
                 )}
