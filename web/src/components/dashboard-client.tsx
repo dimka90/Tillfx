@@ -808,50 +808,54 @@ export function DashboardClient({
 
           {/* ==================== VIEW 3: AI AGENT (CONVERSATIONAL TREASURY + ALTANA GUARDRAILS) ==================== */}
           {tab === 'agent' && (
-            <div className="space-y-5">
-              <div>
-                <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
-                  AI agent
-                </h1>
-                <p className="mt-1 text-[13.5px] text-[#6d7774]">
-                  Chat to deposit Naira, swap USDT ↔ cNGN on Textile FX, or manage Altana EIP-7702 spending limits.
-                </p>
-              </div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ink)]">
+                    AI agent
+                  </h1>
+                  <p className="mt-0.5 text-[13px] text-[#6d7774]">
+                    {agentView === 'chat'
+                      ? 'ERC-8004 #10199 · Guarded by Altana EIP-7702'
+                      : 'Spending limits and on-chain guardrails enforced by Altana EIP-7702.'}
+                  </p>
+                </div>
 
-              {/* Clean Recessed Segmented Switch: Agent Chat | Guardrails & Keys */}
-              <div
-                role="tablist"
-                aria-label="AI agent view"
-                className="grid grid-cols-2 rounded-[14px] bg-[#eaeeec] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={agentView === 'chat'}
-                  onClick={() => setAgentView('chat')}
-                  className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
-                    agentView === 'chat'
-                      ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
-                      : 'text-[#626d69] hover:text-[var(--ink)]'
-                  }`}
+                {/* Compact Inline Segmented Pill (Zero clutter over the open canvas) */}
+                <div
+                  role="tablist"
+                  aria-label="AI agent view"
+                  className="inline-flex rounded-full bg-[#eaeeec] p-1"
                 >
-                  <Sparkles className={`h-3.5 w-3.5 ${agentView === 'chat' ? 'text-[var(--brand)]' : ''}`} />
-                  Agent Chat
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={agentView === 'guardrails'}
-                  onClick={() => setAgentView('guardrails')}
-                  className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
-                    agentView === 'guardrails'
-                      ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
-                      : 'text-[#626d69] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  <ShieldCheck className={`h-3.5 w-3.5 ${agentView === 'guardrails' ? 'text-[var(--brand)]' : ''}`} />
-                  Guardrails &amp; Keys
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={agentView === 'chat'}
+                    onClick={() => setAgentView('chat')}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      agentView === 'chat'
+                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                        : 'text-[#626d69] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    <Sparkles className={`h-3.5 w-3.5 ${agentView === 'chat' ? 'text-[var(--brand)]' : ''}`} />
+                    Chat
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={agentView === 'guardrails'}
+                    onClick={() => setAgentView('guardrails')}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      agentView === 'guardrails'
+                        ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                        : 'text-[#626d69] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    <ShieldCheck className={`h-3.5 w-3.5 ${agentView === 'guardrails' ? 'text-[var(--brand)]' : ''}`} />
+                    Guardrails
+                  </button>
+                </div>
               </div>
 
               {agentView === 'chat' ? (

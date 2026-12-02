@@ -81,6 +81,22 @@ function initialsFromName(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function formatRemaining(expiresAt: string | null | undefined, nowMs: number, startedMs: number): {
+  text: string;
+  expired: boolean;
+} {
+  const target = expiresAt ? Date.parse(expiresAt) : startedMs + 30 * 60 * 1000;
+  if (Number.isNaN(target)) return { text: '30:00 left', expired: false };
+  const diffSec = Math.max(0, Math.floor((target - nowMs) / 1000));
+  if (diffSec === 0) return { text: 'Expired', expired: true };
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return {
+    text: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} left`,
+    expired: false,
+  };
+}
+
 export function SwitchCashoutPanel({
   destinationWallet = null,
   merchantName = 'TillFX Merchant',
@@ -127,6 +143,16 @@ export function SwitchCashoutPanel({
   const [busy, setBusy] = useState<'deposit' | 'status' | 'lookup' | 'withdraw' | 'swap' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [quoteStartedMs, setQuoteStartedMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!onramp && !offramp) return;
+    setQuoteStartedMs(Date.now());
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [onramp, offramp]);
 
   const comboboxRef = useRef<HTMLDivElement | null>(null);
   const lastLookupRef = useRef<string>('');
@@ -485,22 +511,27 @@ export function SwitchCashoutPanel({
         <>
           {onramp ? (
             <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {onrampStatus ? `Status: ${onrampStatus}` : 'Virtual Naira account ready'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnramp(null);
-                    setOnrampStatus(null);
-                  }}
-                  className="cursor-pointer text-xs font-medium text-[#697370] hover:text-[var(--ink)]"
-                >
-                  New deposit
-                </button>
-              </div>
+              {(() => {
+                const cd = formatRemaining(onramp.expiresAt, nowMs, quoteStartedMs);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {onrampStatus ? `Status: ${onrampStatus}` : 'Virtual Naira account ready'}
+                    </span>
+                    <span
+                      className={`tnum inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${
+                        cd.expired
+                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                          : 'bg-[#f4f6f5] text-[#525c59]'
+                      }`}
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                      {cd.text}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--ink)]">
@@ -584,20 +615,33 @@ export function SwitchCashoutPanel({
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={busy === 'status'}
-                onClick={() => void handleCheckDepositStatus()}
-                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
-              >
-                {busy === 'status' ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Checking transfer…
-                  </>
-                ) : (
-                  "I've sent the transfer — check status"
-                )}
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={busy === 'status'}
+                  onClick={() => void handleCheckDepositStatus()}
+                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
+                >
+                  {busy === 'status' ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Checking transfer…
+                    </>
+                  ) : (
+                    "I've sent the transfer"
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnramp(null);
+                    setOnrampStatus(null);
+                    setError(null);
+                  }}
+                  className="cursor-pointer rounded-[14px] border border-[#e0e4e2] bg-white px-5 py-3.5 text-[14px] font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+                >
+                  Cancel
+                </button>
+              </div>
             </section>
           ) : (
             <form
@@ -722,18 +766,26 @@ export function SwitchCashoutPanel({
         <>
           {offramp ? (
             <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Withdrawal quote locked
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setOfframp(null)}
-                  className="cursor-pointer text-xs font-medium text-[#697370] hover:text-[var(--ink)]"
-                >
-                  New withdrawal
-                </button>
-              </div>
+              {(() => {
+                const cd = formatRemaining(offramp.expiresAt, nowMs, quoteStartedMs);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Withdrawal quote locked
+                    </span>
+                    <span
+                      className={`tnum inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${
+                        cd.expired
+                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                          : 'bg-[#f4f6f5] text-[#525c59]'
+                      }`}
+                    >
+                      <Clock className="h-3.5 w-3.5" />
+                      {cd.text}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--ink)]">
@@ -791,6 +843,17 @@ export function SwitchCashoutPanel({
                   <span className="font-mono text-[var(--ink)]">{offramp.reference.slice(0, 8)}</span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOfframp(null);
+                  setError(null);
+                }}
+                className="w-full cursor-pointer rounded-[14px] border border-[#e0e4e2] bg-white py-3 text-sm font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+              >
+                Cancel withdrawal
+              </button>
             </section>
           ) : (
             <form
