@@ -52,15 +52,15 @@ export async function POST(request: NextRequest) {
   }
 
   const { direction, amount } = parsed.data;
-  if (direction === 'usdt_to_cngn' && (amount < 0.01 || amount > 1000)) {
+  if (direction === 'usdt_to_cngn' && (amount < 1 || amount > 1000)) {
     return NextResponse.json(
-      { error: 'USDT swap amount must be between $0.01 and $1,000.' },
+      { error: 'Textile FX firm RFQ minimum is $1.00 USDT (max $1,000).' },
       { status: 400 },
     );
   }
-  if (direction === 'cngn_to_usdt' && (amount < 10 || amount > 1_500_000)) {
+  if (direction === 'cngn_to_usdt' && (amount < 1500 || amount > 1_500_000)) {
     return NextResponse.json(
-      { error: 'cNGN swap amount must be between ₦10 and ₦1,500,000.' },
+      { error: 'Textile FX firm RFQ minimum is ₦1,500 cNGN (max ₦1,500,000).' },
       { status: 400 },
     );
   }

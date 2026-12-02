@@ -59,9 +59,9 @@ const STARTER_PROMPTS = [
     prompt: 'Deposit ₦15,000 into my wallet and convert to cNGN',
   },
   {
-    title: 'Swap $0.05 USDT → cNGN',
+    title: 'Swap $1 USDT → cNGN',
     subtitle: 'Live Textile FX RFQ on Celo',
-    prompt: 'Convert $0.05 USDT to cNGN',
+    prompt: 'Convert $1 USDT to cNGN',
   },
   {
     title: 'Create ₦5,000 pay link',
@@ -808,7 +808,7 @@ export function AgentChatPanel({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder='Try "Deposit ₦15,000 to cNGN" or "Swap $0.05 USDT to cNGN"'
+            placeholder='Try "Deposit ₦15,000 to cNGN" or "Convert $1 USDT to cNGN"'
             className="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] text-[var(--ink)] placeholder:text-[#9aa3a0] outline-none"
           />
           <button

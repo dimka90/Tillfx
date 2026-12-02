@@ -488,15 +488,15 @@ async function runTool(
     const direction =
       args.direction === 'cngn_to_usdt' ? 'cngn_to_usdt' : 'usdt_to_cngn';
     const amount = Number(args.amount);
-    const min = direction === 'usdt_to_cngn' ? 0.01 : 10;
+    const min = direction === 'usdt_to_cngn' ? 1 : 1500;
     if (!Number.isFinite(amount) || amount < min) {
       return {
         toolResult: {
           ok: false,
           error:
             direction === 'usdt_to_cngn'
-              ? 'Minimum USDT swap is $0.01.'
-              : 'Minimum cNGN swap is ₦10.',
+              ? 'Textile FX firm RFQ minimum is $1.00 USDT.'
+              : 'Textile FX firm RFQ minimum is ₦1,500 cNGN.',
         },
       };
     }
@@ -1031,7 +1031,12 @@ export async function POST(request: NextRequest) {
   }
 
   const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey || !apiKey.startsWith('sk-')) {
+  const llmBaseUrl = (
+    process.env.OPENAI_BASE_URL ?? 'https://inference-api.openserv.ai/v1'
+  ).replace(/\/+$/, '');
+  const llmModel = process.env.OPENAI_MODEL ?? 'gpt-5.4-mini';
+
+  if (!apiKey) {
     const fallback = await fallbackRouteMessage(messages, ctx);
     return NextResponse.json({ ...fallback, mode: 'local' });
   }
@@ -1042,15 +1047,14 @@ export async function POST(request: NextRequest) {
       ...messages.map((m) => ({ role: m.role, content: m.content })),
     ];
 
-    const firstRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    const firstRes = await fetch(`${llmBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0.2,
+        model: llmModel,
         messages: openAiMessages,
         tools: AGENT_TOOLS,
         tool_choice: 'auto',
@@ -1124,15 +1128,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const secondRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    const secondRes = await fetch(`${llmBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0.2,
+        model: llmModel,
         messages: openAiMessages,
       }),
     });

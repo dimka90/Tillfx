@@ -66,8 +66,8 @@ interface TextileSwapReceipt {
 
 const DEPOSIT_PRESETS = ['5000', '15000', '50000', '100000'];
 const WITHDRAW_PRESETS = ['5', '10', '25', '50'];
-const FX_USDT_PRESETS = ['0.05', '0.10', '1', '5'];
-const FX_CNGN_PRESETS = ['50', '100', '1000', '5000'];
+const FX_USDT_PRESETS = ['1', '5', '10', '25'];
+const FX_CNGN_PRESETS = ['1500', '5000', '15000', '50000'];
 
 function shortAddr(addr: string) {
   if (addr.length < 14) return addr;
@@ -116,7 +116,7 @@ export function SwitchCashoutPanel({
 
   // Textile FX Convert state (USDT <-> cNGN on Celo Mainnet)
   const [fxDirection, setFxDirection] = useState<'usdt_to_cngn' | 'cngn_to_usdt'>('usdt_to_cngn');
-  const [fxAmount, setFxAmount] = useState('0.05');
+  const [fxAmount, setFxAmount] = useState('1');
   const [fxPreview, setFxPreview] = useState<{
     buyAmountFormatted: string;
     ngnPerUsdt: number | null;
@@ -330,7 +330,7 @@ export function SwitchCashoutPanel({
       setFxPreview(null);
       return;
     }
-    const min = fxDirection === 'usdt_to_cngn' ? 0.01 : 10;
+    const min = fxDirection === 'usdt_to_cngn' ? 1 : 1500;
     if (fxAmountNum < min) {
       setFxPreview(null);
       return;
@@ -391,7 +391,7 @@ export function SwitchCashoutPanel({
   function flipFxDirection() {
     const next = fxDirection === 'usdt_to_cngn' ? 'cngn_to_usdt' : 'usdt_to_cngn';
     setFxDirection(next);
-    setFxAmount(next === 'usdt_to_cngn' ? '0.05' : '50');
+    setFxAmount(next === 'usdt_to_cngn' ? '1' : '1500');
     setFxPreview(null);
     setError(null);
   }

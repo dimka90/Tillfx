@@ -16,20 +16,21 @@ describe('Celo hosted x402 v2 challenge builder', () => {
     expect(challenge.x402Version).toBe(2);
     expect(challenge.accepts).toHaveLength(2);
 
-    const cngn = challenge.accepts[0];
+    const usdt = challenge.accepts[0];
+    expect(usdt.network).toBe(CELO_CAIP2);
+    expect(usdt.asset).toBe(CELO_TOKENS.USDT.address);
+    expect(usdt.extra).toEqual({
+      name: 'Tether USD',
+      version: '1',
+    });
+
+    const cngn = challenge.accepts[1];
     expect(cngn.network).toBe(CELO_CAIP2);
     expect(cngn.asset).toBe(CELO_TOKENS.CNGN.address);
     expect(cngn.extra).toEqual({
       name: 'cNGN',
       version: '1',
       assetTransferMethod: 'permit2',
-    });
-
-    const usdt = challenge.accepts[1];
-    expect(usdt.asset).toBe(CELO_TOKENS.USDT.address);
-    expect(usdt.extra).toEqual({
-      name: 'Tether USD',
-      version: '1',
     });
 
     const encoded = encodeX402Header(challenge);
