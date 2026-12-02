@@ -289,37 +289,45 @@ export function SwitchCashoutPanel({
 
   return (
     <div className="space-y-5">
-      {/* CLEAN SEGMENTED MODE TOGGLE (DEPOSIT NAIRA | WITHDRAW TO BANK) */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="inline-grid grid-cols-2 rounded-2xl border border-[#e6eae8] bg-white p-1 shadow-[0_1px_4px_rgba(17,21,20,0.03)]">
+      {/* APPLE / WISE-STYLE RECESSED SEGMENTED CONTROL (ZERO HARSH WIREFRAME BORDER) */}
+      <div className="flex items-center gap-2.5">
+        <div
+          role="tablist"
+          aria-label="Bank transfer mode"
+          className="grid flex-1 grid-cols-2 rounded-[14px] bg-[#eaeeec] p-1"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={mode === 'deposit'}
             onClick={() => {
               setMode('deposit');
               setError(null);
             }}
-            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-[13.5px] font-semibold transition-colors ${
+            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
               mode === 'deposit'
-                ? 'bg-[var(--ink)] text-white'
-                : 'text-[#697370] hover:text-[var(--ink)]'
+                ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                : 'text-[#626d69] hover:text-[var(--ink)]'
             }`}
           >
-            <ArrowDownLeft className="h-4 w-4" />
+            <ArrowDownLeft className={`h-4 w-4 ${mode === 'deposit' ? 'text-[var(--brand)]' : ''}`} />
             Deposit Naira
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={mode === 'withdraw'}
             onClick={() => {
               setMode('withdraw');
               setError(null);
             }}
-            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-[13.5px] font-semibold transition-colors ${
+            className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-[10px] py-2.5 text-[13.5px] font-semibold transition-all ${
               mode === 'withdraw'
-                ? 'bg-[var(--ink)] text-white'
-                : 'text-[#697370] hover:text-[var(--ink)]'
+                ? 'bg-white text-[var(--ink)] shadow-[0_1px_4px_rgba(17,21,20,0.08)]'
+                : 'text-[#626d69] hover:text-[var(--ink)]'
             }`}
           >
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className={`h-4 w-4 ${mode === 'withdraw' ? 'text-[var(--brand)]' : ''}`} />
             Withdraw to Bank
           </button>
         </div>
@@ -327,10 +335,11 @@ export function SwitchCashoutPanel({
         <button
           type="button"
           onClick={() => void loadSwitch()}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e6eae8] bg-white px-3 py-2 text-xs font-medium text-[#525c59] transition-colors hover:border-[var(--brand)] hover:text-[var(--ink)]"
+          title="Refresh live rates"
+          aria-label="Refresh live rates"
+          className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[14px] bg-white text-[#525c59] shadow-[0_1px_4px_rgba(17,21,20,0.05)] ring-1 ring-[#eaeceb] transition-colors hover:text-[var(--brand)]"
         >
-          <RefreshCw className={`h-3.5 w-3.5 text-[var(--brand)] ${loading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-[var(--brand)]' : ''}`} />
         </button>
       </div>
 
