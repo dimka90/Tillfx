@@ -1328,7 +1328,7 @@ export function SwitchCashoutPanel({
             <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Settled via Textile FX on Celo
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Conversion complete
                 </span>
                 <button
                   type="button"
@@ -1345,7 +1345,7 @@ export function SwitchCashoutPanel({
                   {fxReceipt.buySymbol}
                 </h2>
                 <p className="mt-1 text-xs text-[#6d7774]">
-                  Single-transaction RFQ swap executed on Textile FX LimitOrderReactor with ERC-8021 attribution.
+                  Settled instantly via Textile FX to your Celo treasury.
                 </p>
               </div>
 
@@ -1359,30 +1359,43 @@ export function SwitchCashoutPanel({
                   </div>
                 )}
                 <div className="flex items-center justify-between py-3 text-xs">
-                  <span className="text-[#6d7774]">ERC-8021 tag</span>
-                  <span className="font-mono font-semibold text-[var(--ink)]">{fxReceipt.attributionTag}</span>
+                  <span className="text-[#6d7774]">Network</span>
+                  <span className="font-semibold text-[var(--ink)]">Celo Mainnet</span>
                 </div>
                 <div className="flex items-center justify-between py-3 text-xs">
-                  <span className="text-[#6d7774]">Transaction</span>
-                  <a
-                    href={fxReceipt.explorerUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--brand)] hover:underline"
+                  <span className="text-[#6d7774]">Reference</span>
+                  <button
+                    type="button"
+                    onClick={() => copyValue('fx-tx', fxReceipt.txHash)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 font-mono font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
                   >
-                    {shortAddr(fxReceipt.txHash)} <ExternalLink className="h-3 w-3" />
-                  </a>
+                    {shortAddr(fxReceipt.txHash)}
+                    {copiedKey === 'fx-tx' ? (
+                      <Check className="h-3 w-3 text-[var(--brand)]" />
+                    ) : (
+                      <Copy className="h-3 w-3 text-[#8a9490]" />
+                    )}
+                  </button>
                 </div>
               </div>
 
-              <a
-                href={fxReceipt.explorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27]"
-              >
-                View receipt on Celoscan <ExternalLink className="h-4 w-4" />
-              </a>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setFxReceipt(null)}
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27]"
+                >
+                  Done
+                </button>
+                <a
+                  href={fxReceipt.explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-[#697370] transition-colors hover:text-[var(--ink)]"
+                >
+                  Verify on Celoscan <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
             </section>
           ) : (
             <form

@@ -98,6 +98,7 @@ interface ProofItem {
   label: string;
   txHash: string;
   attributionTag: string;
+  recipient?: string;
   amountLabel?: string | null;
   createdAt: string;
 }
@@ -170,6 +171,19 @@ function cleanActivityLabel(label: string): string {
     .trim();
 }
 
+function formatFullReceiptDate(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 function getActivityMeta(kind: string) {
   switch (kind) {
     case 'x402_checkout':
@@ -177,37 +191,44 @@ function getActivityMeta(kind: string) {
       return {
         Icon: ArrowDownLeft,
         tileClass: 'bg-[#e7f5ee] text-[var(--brand)]',
+        typeLabel: kind === 'x402_checkout' ? 'Customer checkout (x402)' : 'Bank transfer deposit',
       };
     case 'cngn_payout':
       return {
         Icon: ArrowUpRight,
         tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+        typeLabel: 'Supplier payout',
       };
     case 'textile_swap':
       return {
         Icon: ArrowLeftRight,
         tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+        typeLabel: 'Currency conversion (Textile FX)',
       };
     case 'altana_grant':
     case 'altana_revoke':
       return {
         Icon: KeyRound,
         tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+        typeLabel: kind === 'altana_grant' ? 'Agent session granted' : 'Agent session revoked',
       };
     case 'shop_register':
       return {
         Icon: Store,
         tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+        typeLabel: 'Shop verification',
       };
     case 'supplier_register':
       return {
         Icon: Lock,
         tileClass: 'bg-[#f1f4f2] text-[var(--ink)]',
+        typeLabel: 'Verified supplier locked',
       };
     default:
       return {
         Icon: ShieldCheck,
         tileClass: 'bg-[#f1f4f2] text-[#525c59]',
+        typeLabel: 'On-chain verification',
       };
   }
 }
@@ -222,6 +243,7 @@ export function DashboardClient({
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [agentView, setAgentView] = useState<'chat' | 'guardrails'>('chat');
   const [activityPage, setActivityPage] = useState(1);
+  const [selectedReceipt, setSelectedReceipt] = useState<ProofItem | null>(null);
 
   const [shops, setShops] = useState<Shop[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -298,10 +320,23 @@ export function DashboardClient({
 
   const usdtBalanceNum = Number(altana?.balances?.usdt ?? 0);
   const cngnBalanceNum = Number(altana?.balances?.cngn ?? 0);
+  const totalTreasuryUsd =
+    altana?.balances
+      ? usdtBalanceNum + (fxRate.usdtToCngn ? cngnBalanceNum / fxRate.usdtToCngn : 0)
+      : null;
   const ngnEquivalent =
     altana?.balances && fxRate.usdtToCngn
       ? usdtBalanceNum * fxRate.usdtToCngn + cngnBalanceNum
       : null;
+
+  useEffect(() => {
+    if (!selectedReceipt) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSelectedReceipt(null);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedReceipt]);
 
   function copyValue(key: string, text: string) {
     void navigator.clipboard.writeText(text);
@@ -543,11 +578,15 @@ export function DashboardClient({
                   <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
                     <div>
                       <p className="text-xs font-medium text-[#6d7774]">Total treasury</p>
-                      <div className="mt-1.5 flex items-baseline gap-2">
+                      <div className="mt-1.5 flex flex-wrap items-baseline gap-2.5">
                         <p className="tnum font-display text-[44px] font-bold leading-none tracking-[-0.04em] text-[var(--ink)] sm:text-[48px]">
-                          {formatUsd(altana?.balances?.usdt)}
+                          {totalTreasuryUsd !== null ? formatUsd(String(totalTreasuryUsd)) : '$0.00'}
                         </p>
-                        <span className="font-mono text-xs font-semibold text-[#737e7a]">USDT</span>
+                        {ngnEquivalent !== null && (
+                          <span className="tnum font-mono text-xs font-semibold text-[#737e7a]">
+                            ≈ {formatNgn(ngnEquivalent)}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -573,19 +612,19 @@ export function DashboardClient({
                   {/* Clean 3-column Treasury Breakdown Strip */}
                   <div className="mt-6 grid grid-cols-3 divide-x divide-[#e9ecea] rounded-2xl bg-[#f7f9f8] px-2 py-3">
                     <div className="px-3">
-                      <p className="text-[11px] font-medium text-[#737e7a]">NGN value</p>
+                      <p className="text-[11px] font-medium text-[#737e7a]">USDT balance</p>
                       <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
-                        {ngnEquivalent !== null ? formatNgn(ngnEquivalent) : '—'}
+                        {formatUsd(altana?.balances?.usdt)}
                       </p>
                     </div>
                     <div className="px-3">
-                      <p className="text-[11px] font-medium text-[#737e7a]">Celo Naira</p>
+                      <p className="text-[11px] font-medium text-[#737e7a]">cNGN (Naira)</p>
                       <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
                         {formatNgn(altana?.balances?.cngn)}
                       </p>
                     </div>
                     <div className="px-3">
-                      <p className="text-[11px] font-medium text-[#737e7a]">Gas balance</p>
+                      <p className="text-[11px] font-medium text-[#737e7a]">Gas (CELO)</p>
                       <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
                         {altana?.balances ? `${Number(altana.balances.celo).toFixed(2)} CELO` : '—'}
                       </p>
@@ -750,12 +789,11 @@ export function DashboardClient({
                             const { Icon, tileClass } = getActivityMeta(item.kind);
                             const timeStr = formatActivityTime(item.createdAt);
                             return (
-                              <a
+                              <button
                                 key={item.id}
-                                href={`https://celoscan.io/tx/${item.txHash}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-[#f7f9f8]"
+                                type="button"
+                                onClick={() => setSelectedReceipt(item)}
+                                className="group -mx-3 flex w-[calc(100%+1.5rem)] cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[#f7f9f8]"
                               >
                                 <div className="flex min-w-0 items-center gap-3.5">
                                   <span
@@ -786,9 +824,9 @@ export function DashboardClient({
                                       Verified
                                     </span>
                                   )}
-                                  <ExternalLink className="h-3.5 w-3.5 text-[#c0c8c4] transition-colors group-hover:text-[var(--ink)]" />
+                                  <ChevronRight className="h-4 w-4 text-[#c0c8c4] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
                                 </div>
-                              </a>
+                              </button>
                             );
                           })}
                         </div>
@@ -1440,6 +1478,124 @@ export function DashboardClient({
               </section>
             </div>
           )}
+
+          {/* IN-APP TRANSACTION RECEIPT MODAL */}
+          {selectedReceipt &&
+            (() => {
+              const { Icon, tileClass, typeLabel } = getActivityMeta(selectedReceipt.kind);
+              return (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Transaction receipt"
+                  onClick={() => setSelectedReceipt(null)}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-[430px] overflow-hidden rounded-[24px] border border-[#e7ebea] bg-white p-6 shadow-[0_24px_64px_rgba(17,21,20,0.18)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span
+                        className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tileClass}`}
+                      >
+                        <Icon className="h-5 w-5" strokeWidth={2} />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReceipt(null)}
+                        aria-label="Close receipt"
+                        className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-[#737e7a] transition-colors hover:bg-[#f4f6f5] hover:text-[var(--ink)]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-4">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
+                        <Check className="h-3 w-3" strokeWidth={2.6} />
+                        Completed
+                      </span>
+                      {selectedReceipt.amountLabel && (
+                        <p className="tnum mt-2.5 font-display text-[30px] font-bold leading-none tracking-[-0.03em] text-[var(--ink)]">
+                          {selectedReceipt.amountLabel}
+                        </p>
+                      )}
+                      <h3 className="mt-2 text-[15px] font-semibold leading-snug text-[var(--ink)]">
+                        {cleanActivityLabel(selectedReceipt.label)}
+                      </h3>
+                    </div>
+
+                    <div className="mt-5 divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-4 text-xs">
+                      <div className="flex items-center justify-between py-3">
+                        <span className="text-[#6d7774]">Type</span>
+                        <span className="font-semibold text-[var(--ink)]">{typeLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between py-3">
+                        <span className="text-[#6d7774]">Date &amp; time</span>
+                        <span className="font-medium text-[var(--ink)]">
+                          {formatFullReceiptDate(selectedReceipt.createdAt)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-3">
+                        <span className="text-[#6d7774]">Network</span>
+                        <span className="font-semibold text-[var(--ink)]">Celo Mainnet</span>
+                      </div>
+                      {selectedReceipt.recipient && (
+                        <div className="flex items-center justify-between py-3">
+                          <span className="text-[#6d7774]">Wallet</span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue('rcpt-wallet', selectedReceipt.recipient!)}
+                            className="inline-flex cursor-pointer items-center gap-1.5 font-mono font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
+                          >
+                            {shortAddr(selectedReceipt.recipient)}
+                            {copiedKey === 'rcpt-wallet' ? (
+                              <Check className="h-3 w-3 text-[var(--brand)]" />
+                            ) : (
+                              <Copy className="h-3 w-3 text-[#8a9490]" />
+                            )}
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between py-3">
+                        <span className="text-[#6d7774]">Reference</span>
+                        <button
+                          type="button"
+                          onClick={() => copyValue('rcpt-tx', selectedReceipt.txHash)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 font-mono font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
+                        >
+                          {shortAddr(selectedReceipt.txHash)}
+                          {copiedKey === 'rcpt-tx' ? (
+                            <Check className="h-3 w-3 text-[var(--brand)]" />
+                          ) : (
+                            <Copy className="h-3 w-3 text-[#8a9490]" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReceipt(null)}
+                        className="flex w-full cursor-pointer items-center justify-center rounded-[14px] bg-[var(--ink)] py-3 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#232a27]"
+                      >
+                        Done
+                      </button>
+                      <a
+                        href={`https://celoscan.io/tx/${selectedReceipt.txHash}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-[#697370] transition-colors hover:text-[var(--ink)]"
+                      >
+                        Verify on Celoscan <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
     </WorkspaceShell>
   );
 }
