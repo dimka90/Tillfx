@@ -81,6 +81,19 @@ function initialsFromName(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function isDepositCompleted(statusLabel?: string | null): boolean {
+  return Boolean(statusLabel && /complete|success|settled|paid/i.test(statusLabel));
+}
+
+function isDepositFailed(statusLabel?: string | null): boolean {
+  return Boolean(
+    statusLabel &&
+      /\b(fail|failed|expire|expired|cancel|cancelled|canceled|reject|rejected|reverse|reversed)\b/i.test(
+        statusLabel,
+      ),
+  );
+}
+
 function formatRemaining(expiresAt: string | null | undefined, nowMs: number, startedMs: number): {
   text: string;
   expired: boolean;
@@ -120,6 +133,9 @@ export function SwitchCashoutPanel({
   const [depositNgn, setDepositNgn] = useState('15000');
   const [onramp, setOnramp] = useState<SwitchOnramp | null>(null);
   const [onrampStatus, setOnrampStatus] = useState<string | null>(null);
+  const [onrampMonitorState, setOnrampMonitorState] = useState<
+    'idle' | 'monitoring' | 'completed' | 'failed'
+  >('idle');
 
   // Withdraw state (Celo USDT -> Nigerian Bank)
   const [bankQuery, setBankQuery] = useState('');
@@ -140,7 +156,7 @@ export function SwitchCashoutPanel({
   const [fxLoading, setFxLoading] = useState(false);
   const [fxReceipt, setFxReceipt] = useState<TextileSwapReceipt | null>(null);
 
-  const [busy, setBusy] = useState<'deposit' | 'status' | 'lookup' | 'withdraw' | 'swap' | null>(null);
+  const [busy, setBusy] = useState<'deposit' | 'lookup' | 'withdraw' | 'swap' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -156,6 +172,22 @@ export function SwitchCashoutPanel({
 
   const comboboxRef = useRef<HTMLDivElement | null>(null);
   const lastLookupRef = useRef<string>('');
+  const depositPollerRef = useRef<number | null>(null);
+  const depositPollTokenRef = useRef<number>(0);
+
+  const stopDepositPolling = useCallback(() => {
+    if (depositPollerRef.current !== null) {
+      window.clearTimeout(depositPollerRef.current);
+      depositPollerRef.current = null;
+    }
+    depositPollTokenRef.current += 1;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopDepositPolling();
+    };
+  }, [stopDepositPolling]);
 
   const loadSwitch = useCallback(async () => {
     setLoading(true);
@@ -269,8 +301,10 @@ export function SwitchCashoutPanel({
 
   async function handleDepositSubmit(e: FormEvent) {
     e.preventDefault();
+    stopDepositPolling();
     setError(null);
     setOnrampStatus(null);
+    setOnrampMonitorState('idle');
     setBusy('deposit');
     try {
       const res = await fetch('/api/switch/cashout', {
@@ -293,24 +327,72 @@ export function SwitchCashoutPanel({
     }
   }
 
-  async function handleCheckDepositStatus() {
-    if (!onramp) return;
-    setBusy('status');
-    setError(null);
+  async function pollDepositOnce(reference: string, token: number): Promise<'done' | 'continue'> {
+    if (depositPollTokenRef.current !== token) return 'done';
     try {
       const res = await fetch('/api/switch/cashout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'status', reference: onramp.reference }),
+        body: JSON.stringify({ action: 'status', reference }),
       });
+      if (depositPollTokenRef.current !== token) return 'done';
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Status check failed');
-      setOnrampStatus(data.payment?.status ?? 'PENDING');
+      const statusLabel = String(data.payment?.status ?? 'AWAITING_DEPOSIT');
+      setOnrampStatus(statusLabel);
+
+      if (isDepositCompleted(statusLabel)) {
+        stopDepositPolling();
+        setOnrampMonitorState('completed');
+        setError(null);
+        onSwapped?.();
+        return 'done';
+      }
+      if (isDepositFailed(statusLabel)) {
+        stopDepositPolling();
+        setOnrampMonitorState('failed');
+        setError(`Deposit status reported as ${statusLabel}.`);
+        return 'done';
+      }
+      setError(null);
+      return 'continue';
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not check status');
-    } finally {
-      setBusy(null);
+      if (depositPollTokenRef.current !== token) return 'done';
+      setError(
+        err instanceof Error
+          ? `${err.message} — still monitoring…`
+          : 'Temporary check error — still monitoring…',
+      );
+      return 'continue';
     }
+  }
+
+  function handleStartMonitoringDeposit() {
+    if (!onramp) return;
+    stopDepositPolling();
+    const token = depositPollTokenRef.current;
+    const reference = onramp.reference;
+    setError(null);
+    setOnrampMonitorState('monitoring');
+
+    let attempts = 0;
+    const runStep = async () => {
+      if (depositPollTokenRef.current !== token) return;
+      const outcome = await pollDepositOnce(reference, token);
+      if (outcome === 'done' || depositPollTokenRef.current !== token) return;
+      attempts += 1;
+      if (attempts >= 180) {
+        stopDepositPolling();
+        setOnrampMonitorState('idle');
+        setError('Monitoring timed out after 15 minutes. Click "I\'ve sent the transfer" to check again.');
+        return;
+      }
+      depositPollerRef.current = window.setTimeout(() => {
+        void runStep();
+      }, 5000);
+    };
+
+    void runStep();
   }
 
   async function handleWithdrawSubmit(e: FormEvent) {
@@ -510,14 +592,114 @@ export function SwitchCashoutPanel({
       {mode === 'deposit' && (
         <>
           {onramp ? (
-            <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
-              {(() => {
-                const cd = formatRemaining(onramp.expiresAt, nowMs, quoteStartedMs);
+            (() => {
+              const depositCompleted =
+                onrampMonitorState === 'completed' || isDepositCompleted(onrampStatus);
+              const depositMonitoring = !depositCompleted && onrampMonitorState === 'monitoring';
+              const cd = formatRemaining(onramp.expiresAt, nowMs, quoteStartedMs);
+
+              if (depositCompleted) {
+                const convertAmount =
+                  onramp.expectedUsdt && onramp.expectedUsdt >= 1
+                    ? String(Math.floor(onramp.expectedUsdt))
+                    : '1';
                 return (
+                  <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Deposit complete
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                        <Check className="h-3 w-3" strokeWidth={2.6} /> Settled
+                      </span>
+                    </div>
+
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                        Settled to your Celo wallet
+                      </h2>
+                      <p className="mt-1 text-xs text-[#6d7774]">
+                        Your Naira bank transfer arrived and USDT has been credited to your treasury.
+                      </p>
+                    </div>
+
+                    <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5">
+                      <div className="flex items-center justify-between py-3.5 text-sm">
+                        <span className="text-[#6d7774]">Received</span>
+                        <span className="tnum font-mono text-base font-bold text-[var(--brand)]">
+                          {onramp.expectedUsdt
+                            ? `+${onramp.expectedUsdt.toFixed(2)} USDT`
+                            : estimatedDepositUsdt
+                              ? `+${estimatedDepositUsdt.toFixed(2)} USDT`
+                              : 'Credited'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-3.5 text-sm">
+                        <span className="text-[#6d7774]">Amount sent</span>
+                        <span className="tnum font-semibold text-[var(--ink)]">
+                          ₦{onramp.amountNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-3.5 text-sm">
+                        <span className="text-[#6d7774]">Rail</span>
+                        <span className="font-medium text-[var(--ink)]">
+                          {onramp.bankName ?? 'Switch Partner Bank'} · Ref{' '}
+                          <span className="font-mono text-xs">{onramp.reference.slice(0, 8)}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopDepositPolling();
+                          setOnramp(null);
+                          setOnrampStatus(null);
+                          setOnrampMonitorState('idle');
+                          setError(null);
+                          setFxDirection('usdt_to_cngn');
+                          setFxAmount(convertAmount);
+                          setMode('convert');
+                        }}
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-[14px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27]"
+                      >
+                        <ArrowLeftRight className="h-4 w-4" />
+                        <span>Convert USDT → cNGN on Textile FX</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopDepositPolling();
+                          setOnramp(null);
+                          setOnrampStatus(null);
+                          setOnrampMonitorState('idle');
+                          setError(null);
+                        }}
+                        className="cursor-pointer rounded-[14px] border border-[#e0e4e2] bg-white px-5 py-3.5 text-[14px] font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+                      >
+                        New deposit
+                      </button>
+                    </div>
+                  </section>
+                );
+              }
+
+              return (
+                <section className="space-y-5 rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)] sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {onrampStatus ? `Status: ${onrampStatus}` : 'Virtual Naira account ready'}
+                      {depositMonitoring ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Monitoring transfer…
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {onrampStatus ? `Status: ${onrampStatus}` : 'Virtual Naira account ready'}
+                        </>
+                      )}
                     </span>
                     <span
                       className={`tnum inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${
@@ -530,119 +712,121 @@ export function SwitchCashoutPanel({
                       {cd.text}
                     </span>
                   </div>
-                );
-              })()}
 
-              <div>
-                <h2 className="font-display text-lg font-bold text-[var(--ink)]">
-                  Transfer exact Naira from your bank app
-                </h2>
-                <p className="mt-1 text-xs text-[#6d7774]">
-                  Pay from any Nigerian bank app. USDT settles straight into your Celo wallet.
-                </p>
-              </div>
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-[var(--ink)]">
+                      Transfer exact Naira from your bank app
+                    </h2>
+                    <p className="mt-1 text-xs text-[#6d7774]">
+                      Pay from any Nigerian bank app. USDT settles straight into your Celo wallet.
+                    </p>
+                  </div>
 
-              <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5">
-                <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">Bank</span>
-                  <span className="font-semibold text-[var(--ink)]">
-                    {onramp.bankName ?? 'Switch Partner Bank'}
-                  </span>
-                </div>
+                  <div className="divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-5">
+                    <div className="flex items-center justify-between py-3.5 text-sm">
+                      <span className="text-[#6d7774]">Bank</span>
+                      <span className="font-semibold text-[var(--ink)]">
+                        {onramp.bankName ?? 'Switch Partner Bank'}
+                      </span>
+                    </div>
 
-                <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">Account number</span>
+                    <div className="flex items-center justify-between py-3.5 text-sm">
+                      <span className="text-[#6d7774]">Account number</span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="tnum font-mono text-base font-bold tracking-wider text-[var(--ink)]">
+                          {onramp.accountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyValue('dep-acct', onramp.accountNumber)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[var(--brand)] shadow-2xs ring-1 ring-[#e2e7e4] hover:bg-[#eef8f3]"
+                        >
+                          {copiedKey === 'dep-acct' ? (
+                            <>
+                              <Check className="h-3 w-3" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" /> Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {onramp.accountName && (
+                      <div className="flex items-center justify-between py-3.5 text-sm">
+                        <span className="text-[#6d7774]">Account name</span>
+                        <span className="font-medium text-[var(--ink)]">{onramp.accountName}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between py-3.5 text-sm">
+                      <span className="text-[#6d7774]">Exact amount</span>
+                      <span className="tnum font-display text-lg font-bold text-[var(--ink)]">
+                        ₦{onramp.amountNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between py-3.5 text-sm">
+                      <span className="text-[#6d7774]">You receive</span>
+                      <span className="tnum font-mono font-bold text-[var(--brand)]">
+                        {onramp.expectedUsdt
+                          ? `${onramp.expectedUsdt.toFixed(2)} USDT`
+                          : estimatedDepositUsdt
+                            ? `≈ ${estimatedDepositUsdt.toFixed(2)} USDT`
+                            : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {onramp.expiresAt && (
+                    <p className="flex items-center gap-1.5 text-xs text-[#737e7a]">
+                      <Clock className="h-3.5 w-3.5" />
+                      Expires at {new Date(onramp.expiresAt).toLocaleTimeString()} · Ref{' '}
+                      <span className="font-mono">{onramp.reference.slice(0, 8)}</span>
+                    </p>
+                  )}
+
+                  {error && (
+                    <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2.5">
-                    <span className="tnum font-mono text-base font-bold tracking-wider text-[var(--ink)]">
-                      {onramp.accountNumber}
-                    </span>
                     <button
                       type="button"
-                      onClick={() => copyValue('dep-acct', onramp.accountNumber)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-[var(--brand)] shadow-2xs ring-1 ring-[#e2e7e4] hover:bg-[#eef8f3]"
+                      disabled={depositMonitoring || cd.expired}
+                      onClick={() => handleStartMonitoringDeposit()}
+                      className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-70"
                     >
-                      {copiedKey === 'dep-acct' ? (
+                      {depositMonitoring ? (
                         <>
-                          <Check className="h-3 w-3" /> Copied
+                          <Loader2 className="h-4 w-4 animate-spin" /> Monitoring transfer…
                         </>
                       ) : (
-                        <>
-                          <Copy className="h-3 w-3" /> Copy
-                        </>
+                        "I've sent the transfer"
                       )}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopDepositPolling();
+                        setOnramp(null);
+                        setOnrampStatus(null);
+                        setOnrampMonitorState('idle');
+                        setError(null);
+                      }}
+                      className="cursor-pointer rounded-[14px] border border-[#e0e4e2] bg-white px-5 py-3.5 text-[14px] font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+                    >
+                      Cancel
+                    </button>
                   </div>
-                </div>
-
-                {onramp.accountName && (
-                  <div className="flex items-center justify-between py-3.5 text-sm">
-                    <span className="text-[#6d7774]">Account name</span>
-                    <span className="font-medium text-[var(--ink)]">{onramp.accountName}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">Exact amount</span>
-                  <span className="tnum font-display text-lg font-bold text-[var(--ink)]">
-                    ₦{onramp.amountNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between py-3.5 text-sm">
-                  <span className="text-[#6d7774]">You receive</span>
-                  <span className="tnum font-mono font-bold text-[var(--brand)]">
-                    {onramp.expectedUsdt
-                      ? `${onramp.expectedUsdt.toFixed(2)} USDT`
-                      : estimatedDepositUsdt
-                        ? `≈ ${estimatedDepositUsdt.toFixed(2)} USDT`
-                        : '—'}
-                  </span>
-                </div>
-              </div>
-
-              {onramp.expiresAt && (
-                <p className="flex items-center gap-1.5 text-xs text-[#737e7a]">
-                  <Clock className="h-3.5 w-3.5" />
-                  Expires at {new Date(onramp.expiresAt).toLocaleTimeString()} · Ref{' '}
-                  <span className="font-mono">{onramp.reference.slice(0, 8)}</span>
-                </p>
-              )}
-
-              {error && (
-                <div className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger)]">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={busy === 'status'}
-                  onClick={() => void handleCheckDepositStatus()}
-                  className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[var(--ink)] py-3.5 text-[14.5px] font-semibold text-white shadow-[0_6px_18px_rgba(17,21,20,0.14)] transition-colors hover:bg-[#232a27] disabled:opacity-50"
-                >
-                  {busy === 'status' ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" /> Checking transfer…
-                    </>
-                  ) : (
-                    "I've sent the transfer"
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnramp(null);
-                    setOnrampStatus(null);
-                    setError(null);
-                  }}
-                  className="cursor-pointer rounded-[14px] border border-[#e0e4e2] bg-white px-5 py-3.5 text-[14px] font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
-                >
-                  Cancel
-                </button>
-              </div>
-            </section>
+                </section>
+              );
+            })()
           ) : (
             <form
               onSubmit={handleDepositSubmit}

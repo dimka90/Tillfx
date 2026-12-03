@@ -55,9 +55,40 @@ interface WithdrawReceiptState {
 }
 
 interface DepositStatusState {
-  status: 'idle' | 'loading' | 'checked' | 'cancelled';
+  status: 'idle' | 'monitoring' | 'completed' | 'cancelled' | 'failed';
   label?: string;
   error?: string;
+}
+
+function isDepositCompleted(statusLabel?: string): boolean {
+  return Boolean(statusLabel && /complete|success|settled|paid/i.test(statusLabel));
+}
+
+function isDepositFailed(statusLabel?: string): boolean {
+  return Boolean(
+    statusLabel && /\b(fail|failed|expire|expired|cancel|cancelled|canceled|reject|rejected|reverse|reversed)\b/i.test(statusLabel),
+  );
+}
+
+function normalizeLoadedDepositStates(
+  states?: Record<string, DepositStatusState>,
+): Record<string, DepositStatusState> {
+  if (!states) return {};
+  const out: Record<string, DepositStatusState> = {};
+  for (const [key, val] of Object.entries(states)) {
+    if (!val) continue;
+    if (val.status === 'completed' || isDepositCompleted(val.label)) {
+      out[key] = { status: 'completed', label: 'Completed' };
+    } else if (val.status === 'cancelled') {
+      out[key] = { status: 'cancelled' };
+    } else if (val.status === 'failed' || isDepositFailed(val.label)) {
+      out[key] = { status: 'failed', label: val.label, error: val.error };
+    } else {
+      // Any saved 'monitoring' or legacy 'loading'/'checked' state resets to 'idle' cleanly
+      out[key] = { status: 'idle', label: val.label };
+    }
+  }
+  return out;
 }
 
 interface SavedChatThread {
@@ -157,6 +188,33 @@ export function AgentChatPanel({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<HTMLDivElement | null>(null);
+  const depositPollersRef = useRef<Record<string, number>>({});
+  const depositPollTokensRef = useRef<Record<string, number>>({});
+
+  function clearAllDepositPollers() {
+    for (const id of Object.values(depositPollersRef.current)) {
+      window.clearTimeout(id);
+    }
+    depositPollersRef.current = {};
+    for (const key of Object.keys(depositPollTokensRef.current)) {
+      depositPollTokensRef.current[key] = (depositPollTokensRef.current[key] ?? 0) + 1;
+    }
+  }
+
+  function clearDepositPoller(actionKey: string) {
+    const id = depositPollersRef.current[actionKey];
+    if (id !== undefined) {
+      window.clearTimeout(id);
+      delete depositPollersRef.current[actionKey];
+    }
+    depositPollTokensRef.current[actionKey] = (depositPollTokensRef.current[actionKey] ?? 0) + 1;
+  }
+
+  useEffect(() => {
+    return () => {
+      clearAllDepositPollers();
+    };
+  }, []);
 
   // Hydration-safe load of saved chat threads from localStorage
   useEffect(() => {
@@ -173,7 +231,7 @@ export function AgentChatPanel({
           setCreatedAtMap(match.createdAtMap ?? {});
           setSwapStates(match.swapStates ?? {});
           setWithdrawStates(match.withdrawStates ?? {});
-          setDepositStates(match.depositStates ?? {});
+          setDepositStates(normalizeLoadedDepositStates(match.depositStates));
         }
       }
     } catch {
@@ -232,6 +290,7 @@ export function AgentChatPanel({
   }, [historyOpen]);
 
   function startNewChat() {
+    clearAllDepositPollers();
     setActiveThreadId(null);
     setMessages([]);
     setCreatedAtMap({});
@@ -247,12 +306,13 @@ export function AgentChatPanel({
   }
 
   function openSavedThread(thread: SavedChatThread) {
+    clearAllDepositPollers();
     setActiveThreadId(thread.id);
     setMessages(thread.messages);
     setCreatedAtMap(thread.createdAtMap ?? {});
     setSwapStates(thread.swapStates ?? {});
     setWithdrawStates(thread.withdrawStates ?? {});
-    setDepositStates(thread.depositStates ?? {});
+    setDepositStates(normalizeLoadedDepositStates(thread.depositStates));
     setHistoryOpen(false);
     try {
       window.sessionStorage.setItem(ACTIVE_THREAD_KEY, thread.id);
@@ -490,37 +550,111 @@ export function AgentChatPanel({
     appendNotice('Bank withdrawal cancelled.');
   }
 
-  async function checkDepositStatus(actionKey: string, reference: string, amountNgn: number) {
-    setDepositStates((prev) => ({ ...prev, [actionKey]: { status: 'loading' } }));
+  async function pollDepositOnce(
+    actionKey: string,
+    reference: string,
+    amountNgn: number,
+    token: number,
+  ): Promise<'done' | 'continue'> {
+    if (depositPollTokensRef.current[actionKey] !== token) return 'done';
     try {
       const res = await fetch('/api/switch/cashout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'status', reference }),
       });
+      if (depositPollTokensRef.current[actionKey] !== token) return 'done';
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Status check failed');
-      const statusLabel = String(data.payment?.status ?? 'PENDING');
-      setDepositStates((prev) => ({
-        ...prev,
-        [actionKey]: { status: 'checked', label: statusLabel },
-      }));
-      if (/complete|success|settled|paid/i.test(statusLabel)) {
+      const statusLabel = String(data.payment?.status ?? 'AWAITING_DEPOSIT');
+      if (isDepositCompleted(statusLabel)) {
+        clearDepositPoller(actionKey);
+        setDepositStates((prev) => ({
+          ...prev,
+          [actionKey]: { status: 'completed', label: 'Completed' },
+        }));
         appendNotice(`Your ₦${amountNgn.toLocaleString('en-NG')} deposit is complete.`);
+        onExecuted?.();
+        return 'done';
       }
-      onExecuted?.();
+      if (isDepositFailed(statusLabel)) {
+        clearDepositPoller(actionKey);
+        setDepositStates((prev) => ({
+          ...prev,
+          [actionKey]: {
+            status: 'failed',
+            label: statusLabel,
+            error: `Deposit status reported as ${statusLabel}.`,
+          },
+        }));
+        return 'done';
+      }
+      setDepositStates((prev) => {
+        if (prev[actionKey]?.status === 'cancelled') return prev;
+        return {
+          ...prev,
+          [actionKey]: { status: 'monitoring', label: statusLabel },
+        };
+      });
+      return 'continue';
     } catch (err) {
-      setDepositStates((prev) => ({
-        ...prev,
-        [actionKey]: {
-          status: 'checked',
-          error: err instanceof Error ? err.message : 'Could not check status',
-        },
-      }));
+      if (depositPollTokensRef.current[actionKey] !== token) return 'done';
+      setDepositStates((prev) => {
+        if (prev[actionKey]?.status === 'cancelled') return prev;
+        return {
+          ...prev,
+          [actionKey]: {
+            status: 'monitoring',
+            label: prev[actionKey]?.label,
+            error: err instanceof Error ? err.message : 'Temporary check error — still monitoring…',
+          },
+        };
+      });
+      return 'continue';
     }
   }
 
+  async function startMonitoringDeposit(
+    actionKey: string,
+    reference: string,
+    amountNgn: number,
+  ) {
+    clearDepositPoller(actionKey);
+    const token = depositPollTokensRef.current[actionKey] ?? 1;
+    setDepositStates((prev) => ({
+      ...prev,
+      [actionKey]: { status: 'monitoring', label: prev[actionKey]?.label ?? 'Checking transfer…' },
+    }));
+
+    let attempts = 0;
+    const runStep = async () => {
+      if (depositPollTokensRef.current[actionKey] !== token) return;
+      const outcome = await pollDepositOnce(actionKey, reference, amountNgn, token);
+      if (outcome === 'done' || depositPollTokensRef.current[actionKey] !== token) return;
+      attempts += 1;
+      if (attempts >= 180) {
+        // Stop cleanly after 15 minutes
+        clearDepositPoller(actionKey);
+        setDepositStates((prev) => ({
+          ...prev,
+          [actionKey]: {
+            status: 'idle',
+            label: prev[actionKey]?.label,
+            error: 'Monitoring timed out after 15 minutes. Click "I\'ve sent it" to check again.',
+          },
+        }));
+        return;
+      }
+      depositPollersRef.current[actionKey] = window.setTimeout(() => {
+        void runStep();
+      }, 5000);
+    };
+
+    void runStep();
+  }
+
   function cancelDeposit(actionKey: string, amountNgn: number) {
+    clearDepositPoller(actionKey);
     setDepositStates((prev) => ({ ...prev, [actionKey]: { status: 'cancelled' } }));
     appendNotice(`Cancelled ₦${amountNgn.toLocaleString('en-NG')} deposit.`);
   }
@@ -532,6 +666,8 @@ export function AgentChatPanel({
     if (action.type === 'deposit_naira') {
       const st = depositStates[actionKey];
       const cancelled = st?.status === 'cancelled';
+      const completed = st?.status === 'completed' || isDepositCompleted(st?.label);
+      const monitoring = !cancelled && !completed && st?.status === 'monitoring';
       const countdown = formatCountdown(action.expiresAt, nowMs, createdMs);
 
       return (
@@ -544,38 +680,54 @@ export function AgentChatPanel({
           {/* Header Row */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f1f3f2] text-[var(--ink)]">
-                <ArrowDownLeft className="h-4 w-4" />
+              <span
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                  completed
+                    ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                    : 'bg-[#f1f3f2] text-[var(--ink)]'
+                }`}
+              >
+                {completed ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <ArrowDownLeft className="h-4 w-4" />}
               </span>
               <div>
                 <p className="text-[14px] font-semibold text-[var(--ink)]">Deposit</p>
                 <p className="text-xs text-[#6d7774]">
-                  {cancelled
-                    ? 'Cancelled'
-                    : st?.label
-                      ? st.label
-                      : countdown.expired
-                        ? 'Expired'
-                        : 'Waiting for transfer'}
+                  {completed
+                    ? 'Completed'
+                    : cancelled
+                      ? 'Cancelled'
+                      : monitoring
+                        ? 'Monitoring transfer…'
+                        : st?.label
+                          ? st.label
+                          : countdown.expired
+                            ? 'Expired'
+                            : 'Waiting for transfer'}
                 </p>
               </div>
             </div>
 
-            {!cancelled && (
-              <span
-                className={`tnum inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
-                  countdown.expired
-                    ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                    : 'bg-[#f4f6f5] text-[#525c59]'
-                }`}
-              >
-                <Clock className="h-3 w-3" />
-                {countdown.text}
+            {completed ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)]">
+                <Check className="h-3 w-3" strokeWidth={2.6} /> Settled
               </span>
+            ) : (
+              !cancelled && (
+                <span
+                  className={`tnum inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
+                    countdown.expired
+                      ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                      : 'bg-[#f4f6f5] text-[#525c59]'
+                  }`}
+                >
+                  <Clock className="h-3 w-3" />
+                  {countdown.text}
+                </span>
+              )
             )}
           </div>
 
-          {/* Account & Amounts — Hide account details with clear safety notice when cancelled */}
+          {/* Account & Amounts */}
           {cancelled ? (
             <div className="mt-4 border-t border-[#f0f2f1] pt-3.5 text-[13px] leading-relaxed text-[#525c59]">
               You closed this deposit for{' '}
@@ -583,6 +735,35 @@ export function AgentChatPanel({
                 ₦{action.amountNgn.toLocaleString('en-NG')}
               </strong>
               . Please do not send money to its account.
+            </div>
+          ) : completed ? (
+            <div className="mt-4 space-y-3 border-t border-[#f0f2f1] pt-4 text-[13px]">
+              <div className="flex items-baseline justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-[var(--ink)]">Settled to your Celo wallet</p>
+                  <p className="text-xs text-[#6d7774]">{action.bankName} · Bank transfer</p>
+                </div>
+                <div className="text-right">
+                  <p className="tnum font-semibold text-[var(--brand)]">
+                    {action.expectedUsdt ? `+${action.expectedUsdt.toFixed(2)} USDT` : 'Received'}
+                  </p>
+                  <p className="tnum font-mono text-xs text-[#6d7774]">
+                    ₦{action.amountNgn.toLocaleString('en-NG')}
+                  </p>
+                </div>
+              </div>
+              {action.expectedUsdt && action.expectedUsdt >= 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void sendPrompt(`Convert $${Math.floor(action.expectedUsdt!)} USDT to cNGN`)
+                  }
+                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  Convert ${Math.floor(action.expectedUsdt)} USDT → cNGN on Textile FX
+                </button>
+              )}
             </div>
           ) : (
             <div className="mt-4 space-y-2.5 border-t border-[#f0f2f1] pt-4 text-[13px]">
@@ -640,21 +821,21 @@ export function AgentChatPanel({
             </div>
           )}
 
-          {st?.error && (
+          {st?.error && !completed && !cancelled && (
             <p className="mt-2.5 text-xs text-[var(--danger)]">{st.error}</p>
           )}
 
-          {!cancelled && (
+          {!cancelled && !completed && (
             <div className="mt-4 flex items-center gap-2">
               <button
                 type="button"
-                disabled={st?.status === 'loading' || countdown.expired}
-                onClick={() => void checkDepositStatus(actionKey, action.reference, action.amountNgn)}
-                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27] disabled:opacity-45"
+                disabled={monitoring || countdown.expired}
+                onClick={() => void startMonitoringDeposit(actionKey, action.reference, action.amountNgn)}
+                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27] disabled:opacity-70"
               >
-                {st?.status === 'loading' ? (
+                {monitoring ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking…
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Monitoring transfer…
                   </>
                 ) : (
                   "I've sent it"

@@ -430,7 +430,7 @@ async function runTool(
       };
     }
 
-    const wallet = ctx.merchantWallet ?? treasuryWallet;
+    const wallet = treasuryWallet;
     const [onramp, fxPreview] = await Promise.all([
       initiateSwitchBankOnramp({
         amountNgn,

@@ -844,7 +844,7 @@ export function DashboardClient({
                 </p>
               </div>
               <SwitchCashoutPanel
-                destinationWallet={merchant.walletAddress ?? altana?.walletAddress ?? null}
+                destinationWallet={altana?.walletAddress ?? merchant.walletAddress ?? null}
                 merchantName={activeShop?.name ?? merchant.businessName}
                 availableUsdt={altana?.balances?.usdt ?? null}
                 availableCngn={altana?.balances?.cngn ?? null}
