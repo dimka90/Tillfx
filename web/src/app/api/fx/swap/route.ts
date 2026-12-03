@@ -86,12 +86,20 @@ export async function POST(request: NextRequest) {
     const account = privateKeyToAccount(pk);
     const publicClient = createCeloPublicClient();
 
-    const balance = await publicClient.readContract({
-      address: sellToken,
-      abi: erc20Abi,
-      functionName: 'balanceOf',
-      args: [account.address],
-    });
+    const [balance, buyBalanceBefore] = await Promise.all([
+      publicClient.readContract({
+        address: sellToken,
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [account.address],
+      }),
+      publicClient.readContract({
+        address: buyToken,
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [account.address],
+      }),
+    ]);
 
     if (balance < sellMinor) {
       return NextResponse.json(
@@ -128,8 +136,25 @@ export async function POST(request: NextRequest) {
       attributionTag: tag,
     });
 
+    // Read actual on-chain buyToken delta so receipts reflect the true settled amount
+    const buyBalanceAfter = await publicClient
+      .readContract({
+        address: buyToken,
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [account.address],
+      })
+      .catch(() => buyBalanceBefore);
+    const onChainBuyDelta =
+      buyBalanceAfter > buyBalanceBefore ? buyBalanceAfter - buyBalanceBefore : 0n;
+
     const actualSellMinor = quote.sellAmount ?? sellMinor.toString();
-    const actualBuyMinor = quote.buyAmount ?? '0';
+    const actualBuyMinor =
+      onChainBuyDelta > 0n
+        ? onChainBuyDelta.toString()
+        : quote.buyAmount && quote.buyAmount !== '0'
+          ? quote.buyAmount
+          : '0';
     const ngnPerUsdt =
       actualBuyMinor !== '0'
         ? computeNgnPerUsdt({

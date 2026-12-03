@@ -157,6 +157,16 @@ const EMPTY_DB: TillFXDatabase = {
  */
 export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
+    id: 'prf_textile_fx_usdt_cngn',
+    kind: 'textile_swap',
+    label: 'Textile FX swap 1 USDT → 1,448.58 cNGN on Celo Mainnet',
+    txHash: '0x83e73e8cef7ade9beb911f5bdf28f6b13ae47045a4c3f1df780bf9f12c60b5e6',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    amountLabel: '+₦1,448.58 cNGN',
+    createdAt: '2026-12-03T17:34:20.245Z',
+  },
+  {
     id: 'prf_x402_block_84312695',
     kind: 'x402_checkout',
     label: 'Celo x402 autonomous AI buyer payment settled (Block 84312695)',

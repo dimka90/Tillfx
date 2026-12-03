@@ -66,6 +66,8 @@ Approved supplier bills convert exact **`USDT → cNGN`** on **Textile FX** (`ap
 | **`TillFXRegistry` Deployment (Confirmation of Payee)** | `celo_5fd48c169d70` verified ✓ | [`0x258a7dea8150…3bb5689e`](https://celoscan.io/tx/0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e) |
 | **Shop Anchored (`Demo Roasters`) on `TillFXRegistry`** | `celo_5fd48c169d70` verified ✓ | [`0x26d92074fe62…988a38d5e`](https://celoscan.io/tx/0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e) |
 | **Verified Supplier Locked (`Kano Beans Ltd`, ₦15k cap)** | `celo_5fd48c169d70` verified ✓ | [`0x3697e692e371…c8be03f`](https://celoscan.io/tx/0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f) |
+| **Live Textile FX Swap (`1.00 USDT → 1,448.58 cNGN`)** | `celo_5fd48c169d70` verified ✓ | [`0x83e73e8cef7a…2c60b5e6`](https://celoscan.io/tx/0x83e73e8cef7ade9beb911f5bdf28f6b13ae47045a4c3f1df780bf9f12c60b5e6) |
+| **Live Switch Naira Bank On-Ramp (`₦2,000 → $1.43 USDT`)** | Settled to `0xc2eC…4C1d` ✓ | Live Nigerian bank transfer settled to Celo Mainnet treasury |
 | **Celo Hosted `x402` Gasless AI Buyer Settlement** | Block `84312695` (`0 CELO` buyer gas) ✓ | [`0x1240e30a86a3…afa97f196`](https://celoscan.io/tx/0x1240e30a86a371cced51747d85b93f846fdcc87e95991a7d3778107afa97f196) |
 | **5-Layer Prompt-Injection Scam Defense** | Blocked live (`bill_988d5d2123ff`) ✓ | Rejected `0x9999…dead` via OpenServ `gpt-5.4-mini` + `TillFXRegistry` |
 
