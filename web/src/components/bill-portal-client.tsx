@@ -562,37 +562,35 @@ export function BillPortalClient({ token }: { token: string }) {
               })}
             </div>
 
-            {totalPages > 1 && (
-              <div className="mt-4 flex items-center justify-between border-t border-[#f0f2f1] pt-3.5 text-xs text-[#6d7774]">
-                <span className="tnum">
-                  Showing {startIdx + 1}–{Math.min(startIdx + pageSize, data.bills.length)} of{' '}
-                  {data.bills.length}
+            <div className="mt-4 flex items-center justify-between border-t border-[#f0f2f1] pt-3.5 text-xs text-[#6d7774]">
+              <span className="tnum">
+                Showing {startIdx + 1}–{Math.min(startIdx + pageSize, data.bills.length)} of{' '}
+                {data.bills.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setBillPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous invoices page"
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="tnum min-w-[44px] text-center font-mono text-[11.5px] font-medium text-[var(--ink)]">
+                  {safePage} / {totalPages}
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setBillPage((p) => Math.max(1, p - 1))}
-                    aria-label="Previous invoices page"
-                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="tnum min-w-[44px] text-center font-mono text-[11.5px] font-medium text-[var(--ink)]">
-                    {safePage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setBillPage((p) => Math.min(totalPages, p + 1))}
-                    aria-label="Next invoices page"
-                    className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setBillPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label="Next invoices page"
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg border border-[#e3e7e5] bg-white text-[var(--ink)] transition-colors hover:border-[#cfd6d3] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
               </div>
-            )}
+            </div>
           </>
         )}
       </section>
