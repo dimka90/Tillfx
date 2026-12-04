@@ -852,19 +852,31 @@ export function CheckoutClient({
             {/* TAB 2: Celo Wallet (cNGN / USDT — ERC-8021 tagged automatically) */}
             {tab === 'wallet' && (
               <div className="mt-5 space-y-4">
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     disabled={walletBusy}
+                    aria-pressed={selectedToken === 'CNGN'}
                     onClick={() => setSelectedToken('CNGN')}
-                    className={`cursor-pointer rounded-2xl border p-3.5 text-left transition-all ${
+                    className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
                       selectedToken === 'CNGN'
-                        ? 'border-[var(--ink)] bg-[#f7f9f8]'
-                        : 'border-[#e6eae8] bg-white hover:border-[#cfd6d3]'
+                        ? 'border-[var(--brand)]/60 bg-[#f4fbf8] shadow-[0_4px_14px_rgba(18,128,95,0.08)] ring-2 ring-[var(--brand)]/15'
+                        : 'border-[#e8ecea] bg-[#fafbfa] hover:border-[#d2dad6] hover:bg-white'
                     }`}
                   >
-                    <p className="text-xs font-semibold text-[var(--ink)]">Pay with cNGN</p>
-                    <p className="tnum mt-1 font-mono text-sm font-bold text-[var(--brand)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[var(--ink)]">Pay with cNGN</p>
+                      <span
+                        className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                          selectedToken === 'CNGN'
+                            ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+                            : 'border-[#cdd5d1] bg-white'
+                        }`}
+                      >
+                        {selectedToken === 'CNGN' && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                      </span>
+                    </div>
+                    <p className="tnum mt-2 font-mono text-[15px] font-bold text-[var(--ink)]">
                       {Number(formatMinorUnits(order.amountNgnMinor)).toLocaleString('en-NG', {
                         maximumFractionDigits: 2,
                       })}{' '}
@@ -876,15 +888,27 @@ export function CheckoutClient({
                   <button
                     type="button"
                     disabled={walletBusy}
+                    aria-pressed={selectedToken === 'USDT'}
                     onClick={() => setSelectedToken('USDT')}
-                    className={`cursor-pointer rounded-2xl border p-3.5 text-left transition-all ${
+                    className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
                       selectedToken === 'USDT'
-                        ? 'border-[var(--ink)] bg-[#f7f9f8]'
-                        : 'border-[#e6eae8] bg-white hover:border-[#cfd6d3]'
+                        ? 'border-[var(--brand)]/60 bg-[#f4fbf8] shadow-[0_4px_14px_rgba(18,128,95,0.08)] ring-2 ring-[var(--brand)]/15'
+                        : 'border-[#e8ecea] bg-[#fafbfa] hover:border-[#d2dad6] hover:bg-white'
                     }`}
                   >
-                    <p className="text-xs font-semibold text-[var(--ink)]">Pay with USDT</p>
-                    <p className="tnum mt-1 font-mono text-sm font-bold text-[var(--brand)]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[var(--ink)]">Pay with USDT</p>
+                      <span
+                        className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                          selectedToken === 'USDT'
+                            ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+                            : 'border-[#cdd5d1] bg-white'
+                        }`}
+                      >
+                        {selectedToken === 'USDT' && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+                      </span>
+                    </div>
+                    <p className="tnum mt-2 font-mono text-[15px] font-bold text-[var(--ink)]">
                       {Number(formatMinorUnits(order.amountUsdtMinor)).toFixed(2)} USDT
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#737e7a]">Celo Tether USD</p>
