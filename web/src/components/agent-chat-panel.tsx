@@ -145,16 +145,18 @@ function shortAddr(addr: string) {
 function formatCountdown(expiresAt: string | null | undefined, nowMs: number, fallbackCreatedMs: number): {
   text: string;
   expired: boolean;
+  urgent: boolean;
 } {
   const targetMs = expiresAt ? Date.parse(expiresAt) : fallbackCreatedMs + 30 * 60 * 1000;
-  if (Number.isNaN(targetMs)) return { text: '30:00 left', expired: false };
+  if (Number.isNaN(targetMs)) return { text: '30:00 left', expired: false, urgent: false };
   const diffSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
-  if (diffSec === 0) return { text: 'Expired', expired: true };
+  if (diffSec === 0) return { text: 'Expired', expired: true, urgent: false };
   const mins = Math.floor(diffSec / 60);
   const secs = diffSec % 60;
   return {
     text: `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} left`,
     expired: false,
+    urgent: diffSec <= 300,
   };
 }
 
@@ -366,10 +368,21 @@ export function AgentChatPanel({
   }, [messages.length]);
 
   useEffect(() => {
-    if (messages.length > 0) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }
-  }, [messages, sending]);
+    if (messages.length === 0) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: 'smooth',
+        });
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [messages, sending, depositStates, swapStates, withdrawStates]);
 
   function copyValue(key: string, val: string) {
     void navigator.clipboard.writeText(val);
@@ -680,7 +693,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className={`mt-3 w-full max-w-[430px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
+          className={`mt-3 w-full max-w-[540px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
             cancelled ? 'opacity-65' : ''
           }`}
         >
@@ -715,19 +728,21 @@ export function AgentChatPanel({
             </div>
 
             {completed ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-1 text-[11px] font-semibold text-[var(--brand)]">
-                <Check className="h-3 w-3" strokeWidth={2.6} /> Settled
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> Settled
               </span>
             ) : (
               !cancelled && (
                 <span
-                  className={`tnum inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ${
+                  className={`tnum inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[13.5px] font-bold tracking-tight ${
                     countdown.expired
-                      ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                      : 'bg-[#f4f6f5] text-[#525c59]'
+                      ? 'border-[#f5d0cf] bg-[var(--danger-soft)] text-[var(--danger)]'
+                      : countdown.urgent
+                        ? 'border-[#f2d49b] bg-[#fef6e4] text-[#9a6700]'
+                        : 'border-[#d8e0dd] bg-[#eef2f0] text-[var(--ink)]'
                   }`}
                 >
-                  <Clock className="h-3 w-3" />
+                  <Clock className="h-4 w-4 shrink-0" strokeWidth={2.3} />
                   {countdown.text}
                 </span>
               )
@@ -869,7 +884,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className={`mt-3 w-full max-w-[430px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
+          className={`mt-3 w-full max-w-[540px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
             cancelled ? 'opacity-65' : ''
           }`}
         >
@@ -996,7 +1011,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className={`mt-3 w-full max-w-[430px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
+          className={`mt-3 w-full max-w-[540px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
             cancelled ? 'opacity-65' : ''
           }`}
         >
@@ -1013,8 +1028,16 @@ export function AgentChatPanel({
               </div>
             </div>
             {countdown && !cancelled && (
-              <span className="tnum inline-flex items-center gap-1 rounded-full bg-[#f4f6f5] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#525c59]">
-                <Clock className="h-3 w-3" />
+              <span
+                className={`tnum inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[13.5px] font-bold tracking-tight ${
+                  countdown.expired
+                    ? 'border-[#f5d0cf] bg-[var(--danger-soft)] text-[var(--danger)]'
+                    : countdown.urgent
+                      ? 'border-[#f2d49b] bg-[#fef6e4] text-[#9a6700]'
+                      : 'border-[#d8e0dd] bg-[#eef2f0] text-[var(--ink)]'
+                }`}
+              >
+                <Clock className="h-4 w-4 shrink-0" strokeWidth={2.3} />
                 {countdown.text}
               </span>
             )}
@@ -1107,7 +1130,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className="mt-3 w-full max-w-[430px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
+          className="mt-3 w-full max-w-[540px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -1162,7 +1185,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className="mt-3 w-full max-w-[430px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
+          className="mt-3 w-full max-w-[540px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
         >
           <div className="flex items-baseline justify-between">
             <div>
@@ -1205,7 +1228,7 @@ export function AgentChatPanel({
       return (
         <div
           key={actionKey}
-          className="mt-3 w-full max-w-[430px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
+          className="mt-3 w-full max-w-[540px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
         >
           <div className="flex items-center justify-between">
             <p className="text-[14px] font-semibold text-[var(--ink)]">{action.supplierName}</p>
@@ -1263,7 +1286,7 @@ export function AgentChatPanel({
     return (
       <div
         key={actionKey}
-        className="mt-3 w-full max-w-[430px] rounded-[20px] border border-[#f5d0cf] bg-[var(--danger-soft)] p-5"
+        className="mt-3 w-full max-w-[540px] rounded-[20px] border border-[#f5d0cf] bg-[var(--danger-soft)] p-5"
       >
         <div className="flex items-center gap-2 text-xs font-bold text-[var(--danger)]">
           <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -1452,7 +1475,7 @@ export function AgentChatPanel({
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 pb-6">
+      <div className="flex-1 space-y-4 pb-12">
         {messages.map((msg) => {
           if (msg.role === 'notice') {
             return (
@@ -1505,15 +1528,15 @@ export function AgentChatPanel({
         <div ref={bottomRef} />
       </div>
 
-      <div className="sticky bottom-4 space-y-2.5 pt-2">
+      <div className="sticky bottom-0 z-20 -mx-4 space-y-2.5 bg-[var(--app-bg)]/95 px-4 pt-3 pb-4 backdrop-blur-md sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-1.5 px-1">
-          <span className="mr-1 text-[11px] font-medium text-[#737e7a]">
+          <span className="mr-1 text-[11.5px] font-medium text-[#737e7a]">
             What the AI can see
           </span>
           {['Celo Treasury', 'Textile FX', 'Altana Guardrails'].map((cap) => (
             <span
               key={cap}
-              className="inline-flex items-center gap-1 rounded-full border border-[#cde6db] bg-[#eef8f3] px-2.5 py-0.5 text-[11px] font-medium text-[var(--brand)]"
+              className="inline-flex items-center gap-1 rounded-full border border-[#cde6db] bg-[#eef8f3] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--brand)]"
             >
               <Check className="h-3 w-3" strokeWidth={2.5} />
               {cap}

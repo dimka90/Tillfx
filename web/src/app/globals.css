@@ -3,7 +3,7 @@
 :root {
   --bg: #ffffff;
   --paper: #fafaf7;
-  --app-bg: #f6f7f5;
+  --app-bg: #f6f7f6;
   --panel: #f3f5f2;
   --mint-panel: #eaf3ee;
   --sand-panel: #f4eee4;
@@ -90,6 +90,7 @@ html.dark .bg-\[\#f2f4f3\],
 html.dark .bg-\[\#f1f3f2\],
 html.dark .bg-\[\#f1f4f2\],
 html.dark .bg-\[\#eff2f0\],
+html.dark .bg-\[\#eef2f0\],
 html.dark .bg-\[\#eaeeec\],
 html.dark .bg-\[\#ecefed\],
 html.dark .bg-\[\#e9ecea\] {
@@ -152,6 +153,7 @@ html.dark .border-\[\#edf1ef\],
 html.dark .border-\[\#eff2f0\],
 html.dark .border-\[\#f0f2f1\],
 html.dark .border-\[\#dce6e1\],
+html.dark .border-\[\#d8e0dd\],
 html.dark .divide-\[\#eef1ef\] > :not(:last-child),
 html.dark .divide-\[\#e9ecea\] > :not(:last-child),
 html.dark .divide-\[\#f0f2f1\] > :not(:last-child),

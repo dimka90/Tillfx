@@ -583,10 +583,10 @@ async function runTool(
     return {
       toolResult: {
         ok: true,
-        reference: onramp.reference,
         amountNgn: onramp.amountNgn,
-        expectedUsdt: onramp.expectedUsdt,
+        expectedUsdt: onramp.expectedUsdt ? Number(onramp.expectedUsdt.toFixed(2)) : null,
         convertToCngn,
+        note: 'Transfer details are shown directly in the UI below. Keep your reply to one short plain sentence without repeating UUIDs or raw numbers.',
       },
       action,
     };

@@ -764,13 +764,13 @@ export function CheckoutClient({
                       </span>
                       {bankCountdown && (
                         <span
-                          className={`tnum inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-xs font-semibold ${
+                          className={`tnum inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-[13.5px] font-bold tracking-tight ${
                             bankCountdown.expired
-                              ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                              : 'bg-[#f4f6f5] text-[#525c59]'
+                              ? 'border-[#f5d0cf] bg-[var(--danger-soft)] text-[var(--danger)]'
+                              : 'border-[#d8e0dd] bg-[#eef2f0] text-[var(--ink)]'
                           }`}
                         >
-                          <Clock className="h-3.5 w-3.5" />
+                          <Clock className="h-4 w-4 shrink-0" strokeWidth={2.3} />
                           {bankCountdown.text}
                         </span>
                       )}
