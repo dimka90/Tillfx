@@ -8,7 +8,7 @@ export default async function SupplierBillPage({
 }) {
   const { token } = await params;
   return (
-    <div className="min-h-screen bg-[var(--app-bg)]">
+    <div className="min-h-screen bg-[#f6f7f6]">
       <TopNav />
       <BillPortalClient token={token} />
     </div>
