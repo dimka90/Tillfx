@@ -7,21 +7,21 @@ import './globals.css';
 const dmSans = DM_Sans({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
-  variable: '--font-display',
+  variable: '--font-dm-sans',
   display: 'swap',
 });
 
 const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
+  variable: '--font-inter',
   display: 'swap',
 });
 
 const mono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-mono',
+  variable: '--font-jetbrains-mono',
   display: 'swap',
 });
 

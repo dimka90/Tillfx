@@ -29,11 +29,11 @@ export function GenUIActionMenuCard({
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
 
   return (
-    <div className="mt-3 w-full max-w-[430px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-4 shadow-[0_2px_16px_rgba(17,21,20,0.045)]">
-      <p className="px-1.5 pb-2.5 text-[14px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+    <div className="mt-3 w-full max-w-[540px] overflow-hidden rounded-[22px] border border-[#e7ebea] bg-white p-5 shadow-[0_2px_18px_rgba(17,21,20,0.04)]">
+      <h3 className="font-display px-2 pb-3 text-[16.5px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
         {action.heading}
-      </p>
-      <div className="divide-y divide-[#f2f4f3]">
+      </h3>
+      <div className="divide-y divide-[#f1f3f2]">
         {action.items.map((item, idx) => {
           const picked = pickedIndex === idx;
           return (
@@ -45,27 +45,29 @@ export function GenUIActionMenuCard({
                 setPickedIndex(idx);
                 onSelectPrompt(item.prompt);
               }}
-              className={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left transition-colors ${
+              className={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-3 text-left transition-colors ${
                 picked
                   ? 'bg-[#eef8f3]'
-                  : 'hover:bg-[#f4f6f5] disabled:cursor-default disabled:opacity-60'
+                  : 'hover:bg-[#f5f7f6] disabled:cursor-default disabled:opacity-60'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3.5">
                 <span
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-md font-mono text-[11.5px] font-semibold ${
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-md font-mono text-[12px] font-medium ${
                     picked
                       ? 'bg-[var(--brand)] text-white'
-                      : 'bg-[#f2f4f3] text-[#525c59] group-hover:bg-white'
+                      : 'bg-[#f2f4f3] text-[#5c6663] group-hover:bg-white'
                   }`}
                 >
                   {picked ? <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> : idx + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-medium text-[var(--ink)]">
+                  <p className="truncate text-[14.5px] font-medium tracking-[-0.01em] text-[var(--ink)]">
                     {item.label}
                   </p>
-                  <p className="truncate text-[11.5px] text-[#6d7774]">{item.hint}</p>
+                  <p className="mt-0.5 truncate text-[12.5px] font-normal text-[#6d7774]">
+                    {item.hint}
+                  </p>
                 </div>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-[#9aa3a0] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
@@ -252,7 +254,7 @@ export function GenUIWizardCard({
   const hasValidNum = Number.isFinite(parsedNum) && parsedNum > 0;
 
   return (
-    <div className="mt-3 w-full max-w-[440px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]">
+    <div className="mt-3 w-full max-w-[540px] overflow-hidden rounded-[22px] border border-[#e7ebea] bg-white p-5 shadow-[0_2px_18px_rgba(17,21,20,0.04)]">
       {/* Stepper Header */}
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex items-center gap-1.5 text-xs font-medium text-[#6d7774]">
@@ -265,7 +267,7 @@ export function GenUIWizardCard({
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="tnum text-[12.5px] font-semibold text-[#525c59]">
+          <span className="tnum text-[12.5px] font-medium text-[#5c6663]">
             Step {stepIdx + 1} of {steps.length}
           </span>
           <button
@@ -290,14 +292,14 @@ export function GenUIWizardCard({
       </div>
 
       {/* Question */}
-      <h3 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+      <h3 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
         {currentStep.question}
       </h3>
 
       {/* Step Body: Choice */}
       {currentStep.kind === 'choice' && (
         <div className="mt-3.5">
-          <div className="divide-y divide-[#f2f4f3]">
+          <div className="divide-y divide-[#f1f3f2]">
             {currentStep.options.map((opt, idx) => {
               const selected = answers[currentStep.id] === opt.value;
               return (
@@ -306,24 +308,28 @@ export function GenUIWizardCard({
                   type="button"
                   disabled={disabled}
                   onClick={() => advanceWith(currentStep.id, opt.value)}
-                  className={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2.5 text-left transition-colors ${
-                    selected ? 'bg-[#eef8f3]' : 'hover:bg-[#f4f6f5]'
+                  className={`group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-3 text-left transition-colors ${
+                    selected ? 'bg-[#eef8f3]' : 'hover:bg-[#f5f7f6]'
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <span
-                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-md font-mono text-[12px] font-semibold ${
+                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-md font-mono text-[12px] font-medium ${
                         selected
                           ? 'bg-[var(--brand)] text-white'
-                          : 'bg-[#f2f4f3] text-[#525c59] group-hover:bg-white'
+                          : 'bg-[#f2f4f3] text-[#5c6663] group-hover:bg-white'
                       }`}
                     >
                       {selected ? <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> : idx + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[14px] font-medium text-[var(--ink)]">{opt.label}</p>
+                      <p className="text-[14.5px] font-medium tracking-[-0.01em] text-[var(--ink)]">
+                        {opt.label}
+                      </p>
                       {opt.hint && (
-                        <p className="text-[11.5px] text-[#6d7774]">{opt.hint}</p>
+                        <p className="mt-0.5 text-[12.5px] font-normal text-[#6d7774]">
+                          {opt.hint}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -571,7 +577,7 @@ export function GenUIFxSimulatorCard({
   }
 
   return (
-    <div className="mt-3 w-full max-w-[480px] overflow-hidden rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]">
+    <div className="mt-3 w-full max-w-[540px] overflow-hidden rounded-[22px] border border-[#e7ebea] bg-white p-5 shadow-[0_2px_18px_rgba(17,21,20,0.04)]">
       {/* Header + Direction Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-medium text-[#6d7774]">

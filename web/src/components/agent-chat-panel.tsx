@@ -1486,7 +1486,7 @@ export function AgentChatPanel({
 
           return (
             <div key={msg.id} className="flex flex-col items-start">
-              <div className="max-w-[82%] rounded-2xl rounded-bl-sm bg-[#ecefed] px-4 py-3 text-[14px] leading-relaxed text-[var(--ink)]">
+              <div className="max-w-[540px] rounded-2xl rounded-bl-sm bg-[#ecefed] px-4 py-3 text-[14px] font-normal leading-relaxed text-[var(--ink)]">
                 <FormattedChatText content={msg.content} />
               </div>
               {msg.actions?.map((act, idx) => renderAction(msg.id, idx, act))}

@@ -127,6 +127,7 @@ html.dark .bg-\[\#fbf7ef\] {
 }
 
 html.dark .hover\:bg-\[\#f6f7f6\]:hover,
+html.dark .hover\:bg-\[\#f5f7f6\]:hover,
 html.dark .hover\:bg-\[\#f7f9f8\]:hover,
 html.dark .hover\:bg-\[\#f4f6f5\]:hover,
 html.dark .hover\:bg-\[\#f3f5f4\]:hover,
@@ -154,6 +155,7 @@ html.dark .border-\[\#dce6e1\],
 html.dark .divide-\[\#eef1ef\] > :not(:last-child),
 html.dark .divide-\[\#e9ecea\] > :not(:last-child),
 html.dark .divide-\[\#f0f2f1\] > :not(:last-child),
+html.dark .divide-\[\#f1f3f2\] > :not(:last-child),
 html.dark .divide-\[\#f2f4f3\] > :not(:last-child) {
   border-color: #232d29 !important;
 }
@@ -175,6 +177,7 @@ html.dark .ring-\[\#dfe5e2\] {
 }
 
 html.dark .text-\[\#525c59\],
+html.dark .text-\[\#5c6663\],
 html.dark .text-\[\#626d69\],
 html.dark .text-\[\#697370\],
 html.dark .text-\[\#6d7774\],
@@ -216,19 +219,19 @@ html.dark .via-\[\#fafaf7\]\/95 {
 }
 
 @theme inline {
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 .tnum {

@@ -74,7 +74,7 @@ export function detectDirectPromptInjectionOrUnverifiedSend(
 }
 
 const PURE_GREETING_RE =
-  /^(hi|hello|hey|yo|sup|howdy|good\s*(morning|afternoon|evening)|how\s*far|salut|greetings)[!.,\s]*$/i;
+  /^(hi+|he+l+o+|hllo|hey+|heya|yo|sup|howdy|gm|wagwan|good\s*(morning|afternoon|evening|day)|goodday|how\s*far|hi\s+there|hello\s+there|salut|greetings)[!.,\s]*$/i;
 
 const CAPABILITY_QUERY_RE =
   /\b(what\s+can\s+you\s+do|what\s+do\s+you\s+do|who\s+are\s+you|what\s+are\s+you|so\s+(what\s+)?can\s+you\s+do(\s+basically)?|can\s+you\s+do\s+basically|how\s+can\s+you\s+help|your\s+capabilities|what\s+are\s+your\s+(features|functions)|help\s*me|menu|options)\b/i;

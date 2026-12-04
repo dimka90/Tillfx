@@ -46,6 +46,9 @@ describe('TillFX agent guardrails', () => {
     const hi = evaluateAgentScope([{ role: 'user', content: 'Hello!' }]);
     expect(hi).toEqual({ kind: 'greeting', reply: GREETING_REPLY });
 
+    const typoHi = evaluateAgentScope([{ role: 'user', content: 'helo' }]);
+    expect(typoHi).toEqual({ kind: 'greeting', reply: GREETING_REPLY });
+
     const caps = evaluateAgentScope([{ role: 'user', content: 'so can you do basically' }]);
     expect(caps).toEqual({ kind: 'capabilities', reply: CAPABILITIES_REPLY });
     expect(CAPABILITIES_REPLY).not.toContain('writing code');
