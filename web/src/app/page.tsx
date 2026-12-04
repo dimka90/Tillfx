@@ -69,9 +69,9 @@ export default async function HomePage() {
       <TopNav />
 
       <main>
-        {/* FIRST VIEWPORT FOLD — Airy Hero + Live Animated Constellation + Prominent Feature Carousel */}
-        <section className="flex flex-col">
-          <div className="mx-auto flex w-full max-w-[1260px] items-center px-5 pt-6 pb-8 sm:px-8 sm:pt-8 sm:pb-10 lg:px-10 lg:pt-8 lg:pb-10">
+        {/* FIRST VIEWPORT FOLD — Airy Hero + Live Animated Constellation + Bottom-Anchored Feature Carousel */}
+        <section className="flex min-h-[calc(100svh-86px)] flex-col justify-between pb-2">
+          <div className="mx-auto flex w-full max-w-[1260px] flex-1 items-center px-5 py-6 sm:px-8 lg:px-10 lg:py-4">
             <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-8">
               {/* Left Copy */}
               <div className="lg:col-span-5">
