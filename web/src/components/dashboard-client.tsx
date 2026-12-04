@@ -986,7 +986,11 @@ export function DashboardClient({
               </div>
 
               {agentView === 'chat' ? (
-                <AgentChatPanel shopId={activeShop?.id} onExecuted={() => void loadAll()} />
+                <AgentChatPanel
+                  shopId={activeShop?.id}
+                  onExecuted={() => void loadAll()}
+                  onOpenGuardrails={() => selectAgentView('guardrails')}
+                />
               ) : (
                 <>
 

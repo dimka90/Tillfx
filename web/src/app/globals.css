@@ -122,6 +122,52 @@ html.dark .bg-\[\#e6eae8\] {
   background-color: #24302b !important;
 }
 
+/* Studio-grade dark mode for interactive "What the AI can see" pills & quick chips */
+html.dark .tillfx-scope-pill-on {
+  background-color: rgba(38, 196, 133, 0.14) !important;
+  border-color: rgba(38, 196, 133, 0.36) !important;
+  color: #4ee2a4 !important;
+}
+
+html.dark .tillfx-scope-pill-on:hover {
+  background-color: rgba(38, 196, 133, 0.2) !important;
+  border-color: rgba(78, 226, 164, 0.6) !important;
+}
+
+html.dark .tillfx-scope-pill-off {
+  background-color: #131816 !important;
+  border-color: #242e2a !important;
+  color: #7c8984 !important;
+}
+
+html.dark .tillfx-scope-pill-off:hover {
+  background-color: #1a211e !important;
+  border-color: #35443e !important;
+  color: #dbe3e0 !important;
+}
+
+html.dark .tillfx-scope-pill-lock {
+  background-color: #151c19 !important;
+  border-color: #26332e !important;
+  color: #e4ece9 !important;
+}
+
+html.dark .tillfx-scope-pill-lock:hover {
+  border-color: rgba(38, 196, 133, 0.5) !important;
+}
+
+html.dark .tillfx-quick-chip {
+  background-color: #131816 !important;
+  border-color: #232d29 !important;
+  color: #a6b3ae !important;
+}
+
+html.dark .tillfx-quick-chip:hover {
+  background-color: #1b2320 !important;
+  border-color: #34433d !important;
+  color: #f1f5f3 !important;
+}
+
 html.dark .bg-\[\#fef6e4\],
 html.dark .bg-\[\#fbf7ef\] {
   background-color: rgba(244, 183, 64, 0.14) !important;

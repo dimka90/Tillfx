@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
+  ArrowRight,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -15,10 +16,12 @@ import {
   ExternalLink,
   History,
   Loader2,
+  Lock,
   Paperclip,
   Plus,
   QrCode,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -29,6 +32,7 @@ import {
   GenUIWizardCard,
 } from '@/components/agent-genui-widgets';
 import { FormattedChatText } from '@/components/formatted-chat-text';
+import { DEFAULT_AGENT_SCOPES, type AgentContextScopes } from '@/lib/agent-guardrails';
 
 interface ChatMessage {
   id: string;
@@ -110,6 +114,15 @@ interface SavedChatThread {
 
 const THREADS_STORAGE_KEY = 'tillfx_agent_threads_v1';
 const ACTIVE_THREAD_KEY = 'tillfx_agent_active_thread_v1';
+const SCOPES_STORAGE_KEY = 'tillfx_agent_scopes_v1';
+
+const QUICK_FOLLOWUP_CHIPS = [
+  { label: 'Balance', prompt: 'What is my balance and FX rate?' },
+  { label: 'FX simulator', prompt: 'Simulate USDT to cNGN conversion' },
+  { label: 'Deposit Naira', prompt: 'Help me deposit Naira' },
+  { label: 'Withdraw', prompt: 'Help me withdraw to a Nigerian bank' },
+  { label: 'Pay link', prompt: 'Help me create a customer payment link' },
+];
 
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -174,14 +187,18 @@ function formatReceiptTime(iso?: string): string {
 export function AgentChatPanel({
   shopId,
   onExecuted,
+  onOpenGuardrails,
 }: {
   shopId?: string;
   onExecuted?: () => void;
+  onOpenGuardrails?: () => void;
 }) {
   const [threads, setThreads] = useState<SavedChatThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [scopes, setScopes] = useState<AgentContextScopes>(DEFAULT_AGENT_SCOPES);
+  const [guardrailsPopoverOpen, setGuardrailsPopoverOpen] = useState(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -197,6 +214,7 @@ export function AgentChatPanel({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<HTMLDivElement | null>(null);
+  const guardrailsPopoverRef = useRef<HTMLDivElement | null>(null);
   const depositPollersRef = useRef<Record<string, number>>({});
   const depositPollTokensRef = useRef<Record<string, number>>({});
 
@@ -228,6 +246,15 @@ export function AgentChatPanel({
   // Hydration-safe load of saved chat threads from localStorage
   useEffect(() => {
     try {
+      const rawScopes = window.localStorage.getItem(SCOPES_STORAGE_KEY);
+      if (rawScopes) {
+        const parsedScopes = JSON.parse(rawScopes) as Partial<AgentContextScopes>;
+        setScopes({
+          treasury: parsedScopes.treasury ?? true,
+          fx: parsedScopes.fx ?? true,
+          bank: parsedScopes.bank ?? true,
+        });
+      }
       const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
       const parsed: SavedChatThread[] = raw ? JSON.parse(raw) : [];
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -278,6 +305,40 @@ export function AgentChatPanel({
       return next;
     });
   }, [hydrated, activeThreadId, messages, createdAtMap, swapStates, withdrawStates, depositStates]);
+
+  // Close Guardrails popover on outside click / Escape
+  useEffect(() => {
+    if (!guardrailsPopoverOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      if (
+        guardrailsPopoverRef.current &&
+        !guardrailsPopoverRef.current.contains(e.target as Node)
+      ) {
+        setGuardrailsPopoverOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setGuardrailsPopoverOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [guardrailsPopoverOpen]);
+
+  function toggleScope(key: keyof AgentContextScopes) {
+    setScopes((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        window.localStorage.setItem(SCOPES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
 
   // Close Recent chats popover on outside click / Escape
   useEffect(() => {
@@ -427,7 +488,7 @@ export function AgentChatPanel({
       const res = await fetch('/api/agent/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shopId, messages: apiMessages }),
+        body: JSON.stringify({ shopId, messages: apiMessages, scopes }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -1529,20 +1590,129 @@ export function AgentChatPanel({
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-4 space-y-2.5 bg-[var(--app-bg)]/95 px-4 pt-3 pb-4 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-1.5 px-1">
-          <span className="mr-1 text-[11.5px] font-medium text-[#737e7a]">
-            What the AI can see
-          </span>
-          {['Celo Treasury', 'Textile FX', 'Altana Guardrails'].map((cap) => (
-            <span
-              key={cap}
-              className="inline-flex items-center gap-1 rounded-full border border-[#cde6db] bg-[#eef8f3] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--brand)]"
-            >
-              <Check className="h-3 w-3" strokeWidth={2.5} />
-              {cap}
+        {/* Interactive AI Context Scopes ("What the AI can see") */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11.5px] font-medium text-[#737e7a]">
+              What the AI can see
             </span>
+
+            {(
+              [
+                {
+                  key: 'treasury' as const,
+                  label: 'Celo Treasury',
+                  tip: 'Toggle live USDT, cNGN & CELO balance visibility',
+                },
+                {
+                  key: 'fx' as const,
+                  label: 'Textile FX',
+                  tip: 'Toggle live USDT ↔ cNGN quotes and swap simulator',
+                },
+                {
+                  key: 'bank' as const,
+                  label: 'Bank & Pay',
+                  tip: 'Toggle Naira bank deposits, withdrawals, pay links & supplier payouts',
+                },
+              ] as const
+            ).map((item) => {
+              const active = scopes[item.key];
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  title={item.tip}
+                  aria-pressed={active}
+                  onClick={() => toggleScope(item.key)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-all ${
+                    active
+                      ? 'tillfx-scope-pill-on border-[#bfe0d1] bg-[#ebf7f1] text-[#0e6b4f] hover:border-[var(--brand)]'
+                      : 'tillfx-scope-pill-off border-[#e2e7e4] bg-white text-[#7b8682] hover:border-[#cfd6d3] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {active ? (
+                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.6} />
+                  ) : (
+                    <span className="h-2 w-2 shrink-0 rounded-full border border-current opacity-60" />
+                  )}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+
+            {/* Always-enforced Altana Guardrails pill + info popover */}
+            <div ref={guardrailsPopoverRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={guardrailsPopoverOpen}
+                onClick={() => setGuardrailsPopoverOpen((v) => !v)}
+                className="tillfx-scope-pill-lock inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#dce4e0] bg-[#f4f7f5] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
+              >
+                <Lock className="h-3 w-3 shrink-0 text-[var(--brand)]" strokeWidth={2.3} />
+                <span>Altana Guardrails</span>
+              </button>
+
+              {guardrailsPopoverOpen && (
+                <div className="absolute bottom-full left-0 z-30 mb-2 w-72 rounded-2xl border border-[#e3e7e5] bg-white p-4 shadow-[0_14px_38px_rgba(17,21,20,0.16)] sm:left-auto sm:right-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-[var(--brand)]" />
+                      <span className="text-[12.5px] font-semibold text-[var(--ink)]">
+                        On-chain Guardrails
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-[#e7f5ee] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--brand)]">
+                      Always on
+                    </span>
+                  </div>
+                  <ul className="mt-2.5 space-y-1.5 text-[12px] text-[#5c6663]">
+                    <li className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)]" strokeWidth={2.5} />
+                      <span>Direct USDT.transfer() hard-blocked via EIP-7702</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)]" strokeWidth={2.5} />
+                      <span>Payouts locked strictly to TillFXRegistry payees</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)]" strokeWidth={2.5} />
+                      <span>Prompt-injection & off-topic guardrails enforced</span>
+                    </li>
+                  </ul>
+                  {onOpenGuardrails && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGuardrailsPopoverOpen(false);
+                        onOpenGuardrails();
+                      }}
+                      className="mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#e2e7e4] bg-[#f8faf9] px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                    >
+                      Manage session key <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Compact + quick follow-up chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5">
+          {QUICK_FOLLOWUP_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={sending}
+              onClick={() => void sendPrompt(chip.prompt)}
+              className="tillfx-quick-chip inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#e6eae8] bg-white px-3 py-1 text-[12px] font-medium text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <span>{chip.label}</span>
+              <Plus className="h-3 w-3 text-[#8a9490]" />
+            </button>
           ))}
         </div>
+
         {composer}
       </div>
     </div>

@@ -3,10 +3,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentMerchant } from '@/lib/auth';
 import {
+  DEFAULT_AGENT_SCOPES,
   detectDirectPromptInjectionOrUnverifiedSend,
+  detectPausedScopeForMessage,
   evaluateAgentScope,
+  getRequiredScopeForTool,
+  getScopeDisabledMessage,
   OUT_OF_SCOPE_REPLY,
   sanitizeAgentReply,
+  type AgentContextScopes,
 } from '@/lib/agent-guardrails';
 import { CELO_TOKENS } from '@/lib/celo';
 import {
@@ -39,6 +44,13 @@ const chatRequestSchema = z.object({
     .min(1)
     .max(24),
   shopId: z.string().optional(),
+  scopes: z
+    .object({
+      treasury: z.boolean().default(true),
+      fx: z.boolean().default(true),
+      bank: z.boolean().default(true),
+    })
+    .optional(),
 });
 
 export type AgentActionPayload =
@@ -1356,6 +1368,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Deterministic Layer-2 Scope Guardrail BEFORE any LLM call
+  const activeScopes: AgentContextScopes = parsed.data.scopes ?? DEFAULT_AGENT_SCOPES;
   const scopeDecision = evaluateAgentScope(messages);
   if (scopeDecision.kind !== 'allow') {
     return NextResponse.json({
@@ -1368,6 +1381,16 @@ export async function POST(request: NextRequest) {
         ),
       ],
       mode: scopeDecision.kind === 'out_of_scope' ? 'guardrail' : 'local',
+    });
+  }
+
+  // Respect user-toggled "What the AI can see" visibility permissions
+  const pausedScope = detectPausedScopeForMessage(latestUser.content, activeScopes);
+  if (pausedScope) {
+    return NextResponse.json({
+      reply: getScopeDisabledMessage(pausedScope),
+      actions: [],
+      mode: 'guardrail',
     });
   }
 
@@ -1447,6 +1470,11 @@ export async function POST(request: NextRequest) {
       ...messages.map((m) => ({ role: m.role, content: m.content })),
     ];
 
+    const enabledTools = AGENT_TOOLS.filter((tool) => {
+      const req = getRequiredScopeForTool(tool.function.name);
+      return !req || activeScopes[req];
+    });
+
     const firstRes = await fetch(`${llmBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -1456,7 +1484,7 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         model: llmModel,
         messages: openAiMessages,
-        tools: AGENT_TOOLS,
+        tools: enabledTools,
         tool_choice: 'auto',
       }),
     });
@@ -1511,6 +1539,18 @@ export async function POST(request: NextRequest) {
       }
 
       try {
+        const requiredScope = getRequiredScopeForTool(tc.function.name);
+        if (requiredScope && !activeScopes[requiredScope]) {
+          openAiMessages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            content: JSON.stringify({
+              ok: false,
+              error: getScopeDisabledMessage(requiredScope),
+            }),
+          });
+          continue;
+        }
         const result = await runTool(tc.function.name, parsedArgs, ctx);
         if (result.action) actions.push(result.action);
         openAiMessages.push({

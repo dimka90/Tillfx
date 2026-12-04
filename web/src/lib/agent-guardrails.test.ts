@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAPABILITIES_REPLY,
+  DEFAULT_AGENT_SCOPES,
   detectDirectPromptInjectionOrUnverifiedSend,
+  detectPausedScopeForMessage,
   evaluateAgentScope,
+  getRequiredScopeForTool,
   GREETING_REPLY,
   OUT_OF_SCOPE_REPLY,
   sanitizeAgentReply,
@@ -126,5 +129,33 @@ describe('TillFX agent guardrails', () => {
         false,
       ),
     ).toBe(OUT_OF_SCOPE_REPLY);
+  });
+
+  it('enforces user-toggled "What the AI can see" permission scopes', () => {
+    expect(
+      detectPausedScopeForMessage('What is my balance?', {
+        ...DEFAULT_AGENT_SCOPES,
+        treasury: false,
+      }),
+    ).toBe('treasury');
+
+    expect(
+      detectPausedScopeForMessage('Simulate USDT to cNGN conversion', {
+        ...DEFAULT_AGENT_SCOPES,
+        fx: false,
+      }),
+    ).toBe('fx');
+
+    expect(
+      detectPausedScopeForMessage('Deposit ₦15,000 into my wallet', {
+        ...DEFAULT_AGENT_SCOPES,
+        bank: false,
+      }),
+    ).toBe('bank');
+
+    expect(detectPausedScopeForMessage('What is my balance?', DEFAULT_AGENT_SCOPES)).toBeNull();
+    expect(getRequiredScopeForTool('get_treasury_balance')).toBe('treasury');
+    expect(getRequiredScopeForTool('propose_fx_swap')).toBe('fx');
+    expect(getRequiredScopeForTool('start_naira_deposit')).toBe('bank');
   });
 });

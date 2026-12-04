@@ -3,6 +3,75 @@ export interface ChatTurn {
   content: string;
 }
 
+export interface AgentContextScopes {
+  treasury: boolean;
+  fx: boolean;
+  bank: boolean;
+}
+
+export const DEFAULT_AGENT_SCOPES: AgentContextScopes = {
+  treasury: true,
+  fx: true,
+  bank: true,
+};
+
+export type RequiredScopeKey = keyof AgentContextScopes;
+
+export function getRequiredScopeForTool(toolName: string): RequiredScopeKey | null {
+  switch (toolName) {
+    case 'get_treasury_balance':
+      return 'treasury';
+    case 'propose_fx_swap':
+    case 'open_fx_simulator':
+      return 'fx';
+    case 'start_naira_deposit':
+    case 'propose_bank_withdrawal':
+    case 'propose_supplier_payout':
+    case 'create_checkout_link':
+      return 'bank';
+    default:
+      return null;
+  }
+}
+
+export function getScopeDisabledMessage(scope: RequiredScopeKey): string {
+  if (scope === 'treasury') {
+    return 'Celo Treasury visibility is currently paused. Tap **Celo Treasury** under "What the AI can see" below to turn it back on.';
+  }
+  if (scope === 'fx') {
+    return 'Textile FX access is currently paused. Tap **Textile FX** under "What the AI can see" below to quote or convert USDT and cNGN.';
+  }
+  return 'Bank & Payouts access is currently paused. Tap **Bank & Pay** under "What the AI can see" below to run Naira deposits, withdrawals, payment links, or supplier payouts.';
+}
+
+export function detectPausedScopeForMessage(
+  text: string,
+  scopes: AgentContextScopes,
+): RequiredScopeKey | null {
+  const lower = text.toLowerCase();
+  if (!scopes.fx && /\b(swap|convert|exchange|simulate|simulator|fx\s+calc|calculator|fx\s+rate|rate)\b/i.test(lower)) {
+    // If they specifically asked for balance + rate while treasury is on, allow balance unless purely FX
+    if (!/\b(balance|treasury|wallet|how\s+much\s+do\s+i\s+have)\b/i.test(lower)) {
+      return 'fx';
+    }
+  }
+  if (
+    !scopes.bank &&
+    /\b(deposit|fund\s+my\s+wallet|top\s*up|add\s+money|withdraw|cash\s*out|bank\s+transfer|pay(?:ment)?\s*link|checkout|charge\s+customer|pay\s+[a-z]|supplier)\b/i.test(
+      lower,
+    )
+  ) {
+    return 'bank';
+  }
+  if (
+    !scopes.treasury &&
+    /\b(balance|balances|treasury|wallet|how\s+much\s+(do\s+i|money\s+i)\s+have)\b/i.test(lower)
+  ) {
+    return 'treasury';
+  }
+  return null;
+}
+
 export interface SecurityBlockResult {
   blocked: true;
   candidateAddress: string | null;
