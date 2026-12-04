@@ -1045,7 +1045,7 @@ export function CheckoutClient({
                   <p className="mt-1.5 break-all text-[11.5px] text-[var(--ink)]">{x402Url}</p>
                 </div>
 
-                <div className="rounded-2xl bg-[var(--ink)] p-3.5 font-mono text-[11px] text-white">
+                <div className="rounded-2xl border border-[#232c28] bg-[#0e1311] p-3.5 font-mono text-[11px] text-white">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] uppercase tracking-wide text-white/60">
                       Run AI Buyer Agent (from TillFX folder)

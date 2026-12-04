@@ -332,7 +332,7 @@ export function DemoShopClient() {
             </button>
           </div>
 
-          <pre className="mt-4 overflow-x-auto rounded-2xl bg-[var(--ink)] p-5 font-mono text-xs leading-relaxed text-[#86efac]">
+          <pre className="mt-4 overflow-x-auto rounded-2xl border border-[#232c28] bg-[#0e1311] p-5 font-mono text-xs leading-relaxed text-[#86efac]">
             {snippet}
           </pre>
         </section>

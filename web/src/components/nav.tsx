@@ -11,12 +11,15 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
   ScanLine,
   Store,
+  Sun,
   X,
 } from 'lucide-react';
 import { useTillFXAuth } from '@/components/auth-provider';
 import { BrandLogo } from '@/components/brand-logo';
+import { useTillFXTheme } from '@/components/theme-provider';
 
 const PUBLIC_LINKS = [
   { href: '/#business', label: 'Business' },
@@ -48,6 +51,7 @@ function shortAddr(addr: string): string {
 export function TopNav() {
   const pathname = usePathname();
   const { merchant, loading, openAuthModal, logout } = useTillFXAuth();
+  const { theme, toggleTheme } = useTillFXTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [copiedWallet, setCopiedWallet] = useState(false);
@@ -108,6 +112,20 @@ export function TopNav() {
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[#e5ebe7] bg-white text-[var(--ink)] shadow-[0_2px_10px_rgba(17,21,20,0.035)] transition-colors hover:border-[#cfd6d3]"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-[#f4b740]" />
+            ) : (
+              <Moon className="h-4 w-4 text-[#525c59]" />
+            )}
+          </button>
+
           {loading ? (
             <div className="h-10 w-36 rounded-full bg-[var(--panel)]" />
           ) : merchant ? (
@@ -237,14 +255,28 @@ export function TopNav() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[var(--border)] bg-white text-[var(--ink)] md:hidden"
-          aria-label="Toggle menu"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[var(--border)] bg-white text-[var(--ink)]"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-[#f4b740]" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-[var(--border)] bg-white text-[var(--ink)]"
+            aria-label="Toggle menu"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (

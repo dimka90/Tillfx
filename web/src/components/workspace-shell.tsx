@@ -9,13 +9,16 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Moon,
   ScanLine,
   Sparkles,
   Store,
+  Sun,
   X,
 } from 'lucide-react';
 import { useTillFXAuth } from '@/components/auth-provider';
 import { BrandLogo } from '@/components/brand-logo';
+import { useTillFXTheme } from '@/components/theme-provider';
 
 export type WorkspaceNavKey = 'dashboard' | 'checkout' | 'cashout' | 'agent' | 'shop' | 'proof';
 
@@ -47,6 +50,7 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const { merchant: clientMerchant, openAuthModal, logout } = useTillFXAuth();
+  const { theme, toggleTheme } = useTillFXTheme();
   const merchant = clientMerchant ?? serverMerchant;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copiedWallet, setCopiedWallet] = useState(false);
@@ -127,6 +131,28 @@ export function WorkspaceShell({
 
         {/* Minimal Pinned Footer */}
         <div className="space-y-3 border-t border-[#eff2f0] px-1 pt-4">
+          <div className="flex items-center justify-between text-xs text-[#697370]">
+            <span>Appearance</span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e3e7e5] bg-[#f4f6f5] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-[#f4b740]" />
+                  <span>Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-[#525c59]" />
+                  <span>Dark</span>
+                </>
+              )}
+            </button>
+          </div>
+
           {displayWallet && (
             <button
               type="button"
@@ -189,14 +215,28 @@ export function WorkspaceShell({
         {/* Mobile Header */}
         <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#eaeceb] bg-white/95 px-4 backdrop-blur-xs lg:hidden">
           <BrandLogo href="/" />
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open menu"
-            className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#eaeceb] text-[var(--ink)]"
-          >
-            <Menu className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#eaeceb] text-[var(--ink)]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-[#f4b740]" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open menu"
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#eaeceb] text-[var(--ink)]"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer */}
