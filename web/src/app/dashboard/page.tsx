@@ -9,7 +9,7 @@ const VALID_TABS = new Set(['dashboard', 'cashout', 'agent', 'shop']);
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; view?: string }>;
 }) {
   const merchant = await getCurrentMerchant();
   if (!merchant) {
@@ -23,6 +23,13 @@ export default async function DashboardPage({
     | 'cashout'
     | 'agent'
     | 'shop';
+  const initialAgentView = params.view === 'guardrails' ? 'guardrails' : 'chat';
 
-  return <DashboardClient merchant={merchant} initialTab={initialTab} />;
+  return (
+    <DashboardClient
+      merchant={merchant}
+      initialTab={initialTab}
+      initialAgentView={initialAgentView}
+    />
+  );
 }

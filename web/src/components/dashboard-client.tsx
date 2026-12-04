@@ -236,12 +236,71 @@ function getActivityMeta(kind: string) {
 export function DashboardClient({
   merchant,
   initialTab = 'dashboard',
+  initialAgentView = 'chat',
 }: {
   merchant: MerchantProfile;
   initialTab?: TabKey;
+  initialAgentView?: 'chat' | 'guardrails';
 }) {
   const [tab, setTab] = useState<TabKey>(initialTab);
-  const [agentView, setAgentView] = useState<'chat' | 'guardrails'>('chat');
+  const [agentView, setAgentView] = useState<'chat' | 'guardrails'>(initialAgentView);
+
+  const syncUrlParams = useCallback(
+    (nextTab: TabKey, nextView?: 'chat' | 'guardrails') => {
+      if (typeof window === 'undefined') return;
+      const url = new URL(window.location.href);
+      if (nextTab === 'dashboard') {
+        url.searchParams.delete('tab');
+      } else {
+        url.searchParams.set('tab', nextTab);
+      }
+      if (nextTab === 'agent' && nextView === 'guardrails') {
+        url.searchParams.set('view', 'guardrails');
+      } else {
+        url.searchParams.delete('view');
+      }
+      const target = `${url.pathname}${url.search}${url.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (target !== current) {
+        window.history.pushState({ tab: nextTab, view: nextView ?? 'chat' }, '', target);
+      }
+    },
+    [],
+  );
+
+  const selectTab = useCallback(
+    (next: TabKey, nextView?: 'chat' | 'guardrails') => {
+      setTab(next);
+      if (nextView) {
+        setAgentView(nextView);
+      }
+      syncUrlParams(next, nextView ?? (next === 'agent' ? agentView : undefined));
+    },
+    [agentView, syncUrlParams],
+  );
+
+  const selectAgentView = useCallback(
+    (nextView: 'chat' | 'guardrails') => {
+      setAgentView(nextView);
+      syncUrlParams('agent', nextView);
+    },
+    [syncUrlParams],
+  );
+
+  useEffect(() => {
+    function handlePopState() {
+      const params = new URLSearchParams(window.location.search);
+      const rawTab = params.get('tab') ?? 'dashboard';
+      const valid: TabKey =
+        rawTab === 'cashout' || rawTab === 'agent' || rawTab === 'shop'
+          ? rawTab
+          : 'dashboard';
+      setTab(valid);
+      setAgentView(params.get('view') === 'guardrails' ? 'guardrails' : 'chat');
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
   const [activityPage, setActivityPage] = useState(1);
   const [selectedReceipt, setSelectedReceipt] = useState<ProofItem | null>(null);
 
@@ -510,7 +569,7 @@ export function DashboardClient({
       activeNav={tab}
       merchant={merchant}
       fallbackWallet={altana?.walletAddress ?? null}
-      onSelectDashboardTab={setTab}
+      onSelectDashboardTab={(next) => selectTab(next)}
     >
           {/* Clean Dismissible Toast Notice */}
           {notice && (
@@ -600,7 +659,7 @@ export function DashboardClient({
                       </Link>
                       <button
                         type="button"
-                        onClick={() => setTab('cashout')}
+                        onClick={() => selectTab('cashout')}
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e0e4e2] bg-white px-4 py-2.5 text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[#c8d0cc] hover:bg-[#fafbfa]"
                       >
                         <Landmark className="h-3.5 w-3.5 text-[#525c59]" />
@@ -669,10 +728,7 @@ export function DashboardClient({
                 {/* Clean Row 2: AI Agent Guardrails */}
                 <button
                   type="button"
-                  onClick={() => {
-                    setAgentView('guardrails');
-                    setTab('agent');
-                  }}
+                  onClick={() => selectTab('agent', 'guardrails')}
                   className="flex w-full cursor-pointer items-center justify-between border-t border-[#f0f2f1] px-6 py-3.5 text-left text-[13.5px] transition-colors hover:bg-[#fafbfa] sm:px-7"
                 >
                   <span className="text-[#525c59]">AI agent spend guard</span>
@@ -706,7 +762,7 @@ export function DashboardClient({
 
                 <button
                   type="button"
-                  onClick={() => setTab('cashout')}
+                  onClick={() => selectTab('cashout')}
                   className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
                   <div className="flex items-center justify-between">
@@ -721,10 +777,7 @@ export function DashboardClient({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setAgentView('chat');
-                    setTab('agent');
-                  }}
+                  onClick={() => selectTab('agent', 'chat')}
                   className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
                   <div className="flex items-center justify-between">
@@ -739,7 +792,7 @@ export function DashboardClient({
 
                 <button
                   type="button"
-                  onClick={() => setTab('shop')}
+                  onClick={() => selectTab('shop')}
                   className="group cursor-pointer rounded-[20px] border border-[#eaeceb] bg-white p-5 text-left shadow-[0_2px_12px_rgba(17,21,20,0.025)] transition-all hover:-translate-y-0.5 hover:border-[#d5dcd8] hover:shadow-[0_8px_22px_rgba(17,21,20,0.055)]"
                 >
                   <div className="flex items-center justify-between">
@@ -905,7 +958,7 @@ export function DashboardClient({
                     type="button"
                     role="tab"
                     aria-selected={agentView === 'chat'}
-                    onClick={() => setAgentView('chat')}
+                    onClick={() => selectAgentView('chat')}
                     className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-[13.5px] font-semibold transition-all ${
                       agentView === 'chat'
                         ? 'bg-white text-[var(--ink)] shadow-[0_1px_5px_rgba(17,21,20,0.08)]'
@@ -919,7 +972,7 @@ export function DashboardClient({
                     type="button"
                     role="tab"
                     aria-selected={agentView === 'guardrails'}
-                    onClick={() => setAgentView('guardrails')}
+                    onClick={() => selectAgentView('guardrails')}
                     className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-[13.5px] font-semibold transition-all ${
                       agentView === 'guardrails'
                         ? 'bg-white text-[var(--ink)] shadow-[0_1px_5px_rgba(17,21,20,0.08)]'
@@ -1083,7 +1136,7 @@ export function DashboardClient({
                   <div className="mt-5 border-t border-[#f0f2f1] pt-5">
                     <button
                       type="button"
-                      onClick={() => setTab('shop')}
+                      onClick={() => selectTab('shop')}
                       className="cursor-pointer text-xs font-semibold text-[var(--brand)] hover:underline"
                     >
                       Create your shop in My shop first →
