@@ -22,7 +22,12 @@ export async function GET(
   if (order.status === 'awaiting_deposit' && order.switchReference && getSwitchConfig().configured) {
     const switchState = await getSwitchPaymentStatus(order.switchReference).catch(() => null);
     const normalized = switchState?.status?.toUpperCase() ?? '';
-    if (normalized === 'COMPLETED' || normalized === 'SUCCESS' || normalized === 'SETTLED') {
+    if (
+      normalized === 'COMPLETED' ||
+      normalized === 'SUCCESS' ||
+      normalized === 'SETTLED' ||
+      normalized === 'PAID'
+    ) {
       const updated = mutateStore((d) => {
         const target = d.orders.find((o) => o.id === orderId);
         if (!target) return null;

@@ -66,3 +66,35 @@ export async function POST(
     );
   }
 }
+
+/**
+ * Cancels an unpaid virtual bank transfer session and returns the order to `pending`
+ * so the customer can safely abort or choose another payment method.
+ */
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ orderId: string }> },
+) {
+  const { orderId } = await context.params;
+  const db = readStore();
+  const existing = db.orders.find((o) => o.id === orderId);
+  if (!existing) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  if (existing.status === 'paid' || existing.status === 'swept') {
+    return NextResponse.json(
+      { error: 'This order is already paid and cannot be cancelled.' },
+      { status: 400 },
+    );
+  }
+
+  const updated = mutateStore((d) => {
+    const target = d.orders.find((o) => o.id === orderId);
+    if (!target) return null;
+    target.status = 'pending';
+    target.switchReference = null;
+    return target;
+  });
+
+  return NextResponse.json({ ok: true, order: updated });
+}
