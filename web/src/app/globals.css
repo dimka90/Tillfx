@@ -90,8 +90,14 @@ html.dark .bg-\[\#f2f4f3\],
 html.dark .bg-\[\#f1f3f2\],
 html.dark .bg-\[\#f1f4f2\],
 html.dark .bg-\[\#eff2f0\],
-html.dark .bg-\[\#eaeeec\] {
+html.dark .bg-\[\#eaeeec\],
+html.dark .bg-\[\#ecefed\],
+html.dark .bg-\[\#e9ecea\] {
   background-color: #1a211e !important;
+}
+
+html.dark .bg-black\/\[0\.06\] {
+  background-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 html.dark .bg-\[\#e7f5ee\],

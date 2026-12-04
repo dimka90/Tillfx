@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AgentActionPayload } from '@/app/api/agent/chat/route';
+import { FormattedChatText } from '@/components/formatted-chat-text';
 
 interface ChatMessage {
   id: string;
@@ -1437,7 +1438,7 @@ export function AgentChatPanel({
           if (msg.role === 'user') {
             return (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-[var(--ink)] px-4 py-2.5 text-[14px] leading-relaxed text-white">
+                <div className="max-w-[78%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[var(--ink)] px-4 py-2.5 text-[14px] leading-relaxed text-white">
                   {msg.content}
                 </div>
               </div>
@@ -1446,8 +1447,8 @@ export function AgentChatPanel({
 
           return (
             <div key={msg.id} className="flex flex-col items-start">
-              <div className="max-w-[82%] rounded-2xl rounded-bl-sm bg-[#ecefed] px-4 py-2.5 text-[14px] leading-relaxed text-[var(--ink)]">
-                {msg.content}
+              <div className="max-w-[82%] rounded-2xl rounded-bl-sm bg-[#ecefed] px-4 py-3 text-[14px] leading-relaxed text-[var(--ink)]">
+                <FormattedChatText content={msg.content} />
               </div>
               {msg.actions?.map((act, idx) => renderAction(msg.id, idx, act))}
             </div>
