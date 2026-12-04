@@ -456,6 +456,10 @@ export function CheckoutClient({
   }
 
   async function handleInspectX402() {
+    if (x402Challenge !== null) {
+      setX402Challenge(null);
+      return;
+    }
     setError(null);
     setX402Loading(true);
     try {
@@ -467,7 +471,7 @@ export function CheckoutClient({
         body: data,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not fetch x402 challenge');
+      setError(err instanceof Error ? err.message : 'Could not fetch agent payment challenge');
     } finally {
       setX402Loading(false);
     }
@@ -944,20 +948,19 @@ export function CheckoutClient({
               </div>
             )}
 
-            {/* TAB 3: AI Agent x402 (x402.celo.org) */}
+            {/* TAB 3: Autonomous AI Agent Checkout (x402) */}
             {tab === 'x402' && (
               <div className="mt-5 space-y-3.5 text-xs">
                 <p className="leading-relaxed text-[#525c59]">
-                  Autonomous AI agents settle this order over HTTP <code className="font-mono text-[var(--ink)]">402</code>{' '}
-                  via <code className="font-mono text-[var(--ink)]">x402.celo.org</code> in gasless{' '}
-                  <strong className="text-[var(--ink)]">USDT (EIP-3009)</strong> or{' '}
-                  <strong className="text-[var(--ink)]">cNGN (Permit2)</strong>.
+                  Autonomous AI agents can pay this order automatically in gasless{' '}
+                  <strong className="text-[var(--ink)]">USDT</strong> or{' '}
+                  <strong className="text-[var(--ink)]">cNGN</strong>.
                 </p>
 
                 <div className="rounded-2xl bg-[#f7f9f8] p-3.5 font-mono">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#737e7a]">
-                      x402 Payment Endpoint
+                      Agent Payment Endpoint
                     </span>
                     <button
                       type="button"
@@ -976,32 +979,6 @@ export function CheckoutClient({
                     </button>
                   </div>
                   <p className="mt-1.5 break-all text-[11.5px] text-[var(--ink)]">{x402Url}</p>
-                </div>
-
-                <div className="rounded-2xl bg-[#f7f9f8] p-3.5 font-mono">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#737e7a]">
-                      Test from any terminal (HTTP 402)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => copyText('curlcmd', `curl -i ${x402Url}`)}
-                      className="inline-flex cursor-pointer items-center gap-1 font-sans text-[11px] font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
-                    >
-                      {copiedKey === 'curlcmd' ? (
-                        <>
-                          <Check className="h-3 w-3 text-[var(--brand)]" /> Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3 text-[#737e7a]" /> Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap text-[11px] text-[var(--ink)]">
-                    {`curl -i ${x402Url}`}
-                  </pre>
                 </div>
 
                 <div className="rounded-2xl bg-[var(--ink)] p-3.5 font-mono text-[11px] text-white">
@@ -1037,13 +1014,31 @@ export function CheckoutClient({
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-[#e0e4e2] bg-white px-4 py-3 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)] disabled:opacity-50"
                 >
                   <Bot className="h-4 w-4 text-[var(--brand)]" />
-                  {x402Loading ? 'Requesting HTTP 402 Challenge…' : 'Inspect Live HTTP 402 Challenge'}
+                  {x402Loading
+                    ? 'Loading live response…'
+                    : x402Challenge !== null
+                      ? 'Hide live response'
+                      : 'Test live agent endpoint'}
                 </button>
 
                 {x402Challenge !== null && (
-                  <pre className="max-h-56 overflow-auto rounded-2xl border border-[#e6eae8] bg-[#f7f9f8] p-3.5 font-mono text-[10.5px] text-[var(--ink)]">
-                    {JSON.stringify(x402Challenge, null, 2)}
-                  </pre>
+                  <div className="overflow-hidden rounded-2xl border border-[#e6eae8] bg-[#f7f9f8]">
+                    <div className="flex items-center justify-between border-b border-[#e6eae8] px-3.5 py-2">
+                      <span className="font-mono text-[10.5px] font-semibold text-[#6d7774]">
+                        Live HTTP 402 response
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setX402Challenge(null)}
+                        className="cursor-pointer text-[11px] font-semibold text-[#525c59] hover:text-[var(--ink)]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <pre className="max-h-56 overflow-auto p-3.5 font-mono text-[10.5px] text-[var(--ink)]">
+                      {JSON.stringify(x402Challenge, null, 2)}
+                    </pre>
+                  </div>
                 )}
               </div>
             )}
