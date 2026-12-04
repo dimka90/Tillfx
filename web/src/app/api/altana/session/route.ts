@@ -55,6 +55,25 @@ export async function GET(request: NextRequest) {
   });
 }
 
+function formatAltanaGrantError(err: unknown, walletAddress: string | null): string {
+  const raw = err instanceof Error ? err.message : '';
+  const match = raw.match(/needs about\s+([\d.]+)\s+CELO.*you have\s+([\d.]+)\s+CELO/i);
+  if (match) {
+    const needed = Number(match[1]);
+    const have = Number(match[2]);
+    const shortfall = Math.max(0.1, Math.ceil((needed - have) * 10) / 10);
+    const shortWallet =
+      walletAddress && walletAddress.length >= 14
+        ? `${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}`
+        : 'your treasury wallet';
+    return `One-time Altana activation requires ~${needed.toFixed(1)} CELO (~$1.10) in ${shortWallet}. You currently have ${have.toFixed(2)} CELO — top up ~${shortfall.toFixed(1)} CELO on Celo Mainnet to activate spending session keys.`;
+  }
+  if (/insufficient|not enough celo/i.test(raw)) {
+    return 'Not enough CELO in your treasury wallet for Altana smart wallet activation (~21 CELO / ~$1.10 one-time fee). Top up CELO on Celo Mainnet and try again.';
+  }
+  return raw || 'Could not activate spending session key on Celo Mainnet. Please try again.';
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const parsed = grantSessionSchema.safeParse(body);
@@ -122,7 +141,7 @@ export async function POST(request: NextRequest) {
     if (granted.transactionHash) {
       recordProof({
         kind: 'altana_grant',
-        label: `Granted Altana session key ($${parsed.data.weeklyUsdtCap} USD₮/wk cap, ${parsed.data.durationDays}d expiry)`,
+        label: `Granted Altana session key ($${parsed.data.weeklyUsdtCap} USDT/wk cap, ${parsed.data.durationDays}d expiry)`,
         txHash: granted.transactionHash,
         attributionTag: requireAttributionTag(),
         recipient: wallet.address,
@@ -133,10 +152,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     return NextResponse.json(
       {
-        error:
-          err instanceof Error
-            ? err.message
-            : 'Altana session grant failed on Celo Mainnet',
+        error: formatAltanaGrantError(err, getAgentAddress()),
       },
       { status: 502 },
     );

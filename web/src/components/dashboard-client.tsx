@@ -1040,6 +1040,36 @@ export function DashboardClient({
                       </div>
                     </div>
 
+                    {activeSessions.length === 0 &&
+                      altana?.balances &&
+                      Number(altana.balances.celo) < 20.5 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e7ebea] bg-[#f7f9f8] px-4 py-3 text-xs text-[#525c59]">
+                          <p className="leading-relaxed">
+                            First-time Altana activation needs{' '}
+                            <strong className="font-semibold text-[var(--ink)]">~21 CELO (~$1.10)</strong>{' '}
+                            in your treasury (currently{' '}
+                            <span className="tnum font-mono font-semibold text-[var(--ink)]">
+                              {Number(altana.balances.celo).toFixed(2)} CELO
+                            </span>
+                            ). Once activated, grants &amp; revokes cost fractions of a cent.
+                          </p>
+                          {altana.walletAddress && (
+                            <button
+                              type="button"
+                              onClick={() => copyValue('altana-fund', altana.walletAddress!)}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--ink)] shadow-2xs ring-1 ring-[#e0e4e2] hover:ring-[var(--ink)]"
+                            >
+                              {shortAddr(altana.walletAddress)}
+                              {copiedKey === 'altana-fund' ? (
+                                <Check className="h-3 w-3 text-[var(--brand)]" />
+                              ) : (
+                                <Copy className="h-3 w-3 text-[#737e7a]" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                     <button
                       type="submit"
                       disabled={busy === 'grant-session'}
