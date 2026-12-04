@@ -23,6 +23,11 @@ import {
   X,
 } from 'lucide-react';
 import type { AgentActionPayload } from '@/app/api/agent/chat/route';
+import {
+  GenUIActionMenuCard,
+  GenUIFxSimulatorCard,
+  GenUIWizardCard,
+} from '@/components/agent-genui-widgets';
 import { FormattedChatText } from '@/components/formatted-chat-text';
 
 interface ChatMessage {
@@ -121,9 +126,10 @@ function makeThreadTitle(msgs: ChatMessage[]): string {
 }
 
 const SUGGESTION_PILLS = [
-  { label: 'Deposit ₦15,000 to cNGN', prompt: 'Deposit ₦15,000 into my wallet and convert to cNGN' },
-  { label: 'Convert $1 USDT to cNGN', prompt: 'Convert $1 USDT to cNGN' },
-  { label: 'Create ₦5,000 pay link', prompt: 'Create a ₦5,000 payment link for specialty coffee' },
+  { label: 'Deposit Naira', prompt: 'Help me deposit Naira' },
+  { label: 'FX rate simulator', prompt: 'Simulate USDT to cNGN conversion' },
+  { label: 'Withdraw to bank', prompt: 'Help me withdraw to a Nigerian bank' },
+  { label: 'Create pay link', prompt: 'Help me create a customer payment link' },
   { label: 'What is my balance?', prompt: 'What is my balance and FX rate?' },
   {
     label: 'Test scam block',
@@ -1220,6 +1226,39 @@ export function AgentChatPanel({
       );
     }
 
+    if (action.type === 'genui_wizard') {
+      return (
+        <GenUIWizardCard
+          key={actionKey}
+          action={action}
+          disabled={sending}
+          onComplete={(prompt) => void sendPrompt(prompt)}
+        />
+      );
+    }
+
+    if (action.type === 'genui_fx_simulator') {
+      return (
+        <GenUIFxSimulatorCard
+          key={actionKey}
+          action={action}
+          disabled={sending}
+          onTriggerQuote={(prompt) => void sendPrompt(prompt)}
+        />
+      );
+    }
+
+    if (action.type === 'genui_action_menu') {
+      return (
+        <GenUIActionMenuCard
+          key={actionKey}
+          action={action}
+          disabled={sending}
+          onSelectPrompt={(prompt) => void sendPrompt(prompt)}
+        />
+      );
+    }
+
     // guardrail_blocked
     return (
       <div
@@ -1466,7 +1505,23 @@ export function AgentChatPanel({
         <div ref={bottomRef} />
       </div>
 
-      <div className="sticky bottom-4 pt-2">{composer}</div>
+      <div className="sticky bottom-4 space-y-2.5 pt-2">
+        <div className="flex flex-wrap items-center gap-1.5 px-1">
+          <span className="mr-1 text-[11px] font-medium text-[#737e7a]">
+            What the AI can see
+          </span>
+          {['Celo Treasury', 'Textile FX', 'Altana Guardrails'].map((cap) => (
+            <span
+              key={cap}
+              className="inline-flex items-center gap-1 rounded-full border border-[#cde6db] bg-[#eef8f3] px-2.5 py-0.5 text-[11px] font-medium text-[var(--brand)]"
+            >
+              <Check className="h-3 w-3" strokeWidth={2.5} />
+              {cap}
+            </span>
+          ))}
+        </div>
+        {composer}
+      </div>
     </div>
   );
 }

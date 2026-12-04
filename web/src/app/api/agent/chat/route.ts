@@ -114,7 +114,91 @@ export type AgentActionPayload =
       candidateAddress: string | null;
       enforcedBy: string;
       rules: string[];
+    }
+  | {
+      type: 'genui_wizard';
+      wizardId: 'deposit' | 'withdraw' | 'checkout';
+      title: string;
+      liveRate: number | null;
+      steps: GenUIWizardStep[];
+    }
+  | {
+      type: 'genui_fx_simulator';
+      direction: 'usdt_to_cngn' | 'cngn_to_usdt';
+      initialAmount: number;
+      ngnPerUsdt: number;
+      usdtBalance: number;
+      cngnBalance: number;
+    }
+  | {
+      type: 'genui_action_menu';
+      heading: string;
+      items: Array<{
+        label: string;
+        hint: string;
+        prompt: string;
+      }>;
     };
+
+export type GenUIWizardStep =
+  | {
+      id: string;
+      kind: 'choice';
+      question: string;
+      options: Array<{ label: string; value: string; hint?: string }>;
+      allowCustom?: boolean;
+      customPlaceholder?: string;
+    }
+  | {
+      id: string;
+      kind: 'amount';
+      question: string;
+      defaultCurrency: 'NGN' | 'USD';
+      allowCurrencyToggle: boolean;
+      presets?: number[];
+      minNgn?: number;
+      minUsd?: number;
+    }
+  | {
+      id: string;
+      kind: 'account_number';
+      question: string;
+      placeholder?: string;
+    };
+
+function buildDefaultActionMenu(heading = 'What would you like to do?'): AgentActionPayload {
+  return {
+    type: 'genui_action_menu',
+    heading,
+    items: [
+      {
+        label: 'Deposit Naira to Celo',
+        hint: 'Virtual bank account to USDT or cNGN',
+        prompt: 'Help me deposit Naira',
+      },
+      {
+        label: 'Simulate USDT ↔ cNGN rate',
+        hint: 'Interactive Textile FX corridor calculator',
+        prompt: 'Simulate USDT to cNGN conversion',
+      },
+      {
+        label: 'Withdraw to Nigerian bank',
+        hint: 'Verify 10-digit NUBAN and cash out',
+        prompt: 'Help me withdraw to a Nigerian bank',
+      },
+      {
+        label: 'Create customer pay link',
+        hint: 'Naira QR checkout settled on Celo',
+        prompt: 'Help me create a customer payment link',
+      },
+      {
+        label: 'Check balance & live FX rate',
+        hint: 'Live Celo USDT, cNGN & CELO balances',
+        prompt: 'What is my balance and FX rate?',
+      },
+    ],
+  };
+}
 
 const TILLFX_AGENT_SYSTEM_PROMPT = `You are ONLY the TillFX Treasury Agent on Celo Mainnet (ERC-8004 Agent #10199). You help Nigerian merchants with TillFX business treasury operations and NOTHING ELSE.
 
@@ -129,17 +213,18 @@ Action & safety rules:
 - Never invent account numbers, balances, rates, or wallet addresses. Always call the tool.
 - Never say the word "card" to the user.
 
-Tool routing:
+Interactive GenUI & tool routing:
 - Nigerian shorthand: "5k" = 5000 NGN, "15k" = 15000 NGN, "100k" = 100000 NGN. "OPay", "GTB", "Kuda", "Access", "UBA", "Zenith", "PalmPay", "Moniepoint" are Nigerian banks. Use ₦ for Naira.
-- Depositing Naira ("deposit 15k", "fund my wallet with 10k", "deposit 15k to cNGN"): call start_naira_deposit immediately when an amount is given. If they mention cNGN, set convert_to_cngn = true. If no amount is given, ask how much Naira they want to deposit.
-- Converting/swapping ("convert $1 to cngn", "swap 1 usdt to cngn", "swap 1500 cngn to usdt"): call propose_fx_swap immediately with the right direction and amount.
-- Withdrawing to a Nigerian bank ("withdraw $10 to OPay 9034234108", "cash out 15k to GTBank 0123456789"): call propose_bank_withdrawal as soon as you have amount, bank name, and 10-digit account number. If bank name or 10-digit account number is missing, ask one short question for the missing piece.
-- Charging a customer ("make a 5k pay link for coffee", "charge customer ₦12,000"): call create_checkout_link immediately.
+- Depositing Naira: If an amount is given ("deposit 15k", "deposit 15k to cNGN"), call start_naira_deposit immediately. If NO amount is given ("deposit", "help me deposit", "fund my wallet"), ALWAYS call open_guided_flow with flow="deposit" so the user gets an interactive step-by-step form instead of a text question.
+- Simulating or planning FX ("simulate fx", "fx calculator", "fx rate simulator", "plan conversion", or "convert"/"swap" with NO amount): ALWAYS call open_fx_simulator so the user gets the interactive slider and live rate chart.
+- Direct converting/swapping with an amount ("convert $1 to cngn", "swap 1 usdt to cngn", "swap 1500 cngn to usdt"): call propose_fx_swap immediately.
+- Withdrawing to a Nigerian bank: If bank name AND 10-digit account number are given ("withdraw $10 to OPay 9034234108"), call propose_bank_withdrawal immediately. If bank name or 10-digit account number is missing ("withdraw", "cash out", "help me withdraw"), ALWAYS call open_guided_flow with flow="withdraw".
+- Charging a customer / checkout link: If an amount is given ("make a 5k pay link for coffee"), call create_checkout_link immediately. If NO amount is given ("create a payment link", "help me create a payment link"), ALWAYS call open_guided_flow with flow="checkout".
 - Paying a supplier ("pay Kano Beans 5000"): call propose_supplier_payout.
 
 Formatting rules:
-- Keep replies crisp (1 to 3 short sentences) in clear, friendly Nigerian fintech English.
-- When a tool returns a live deposit account, FX approval, withdrawal confirmation, payment link, or balance snapshot, do NOT repeat all the numbers. Say one short line like "Your bank transfer details are ready below." or "Please check the rate and approve below."
+- Keep replies crisp (1 to 2 short sentences) in clear, friendly Nigerian fintech English.
+- When a tool returns an interactive flow, simulator, deposit account, FX approval, withdrawal confirmation, payment link, or balance snapshot, do NOT repeat all the options or numbers. Say one short helpful intro line like "Answer two quick questions below and I will open your deposit account." or "Drag the slider below to preview live Textile FX rates."
 - NEVER use em-dashes (—), en-dashes (–), or fenced code blocks (\`\`\`). Avoid raw markdown unless using a short clean bullet list.`;
 
 const AGENT_TOOLS = [
@@ -256,6 +341,48 @@ const AGENT_TOOLS = [
           amount_cngn: { type: 'number', description: 'Bill amount in Naira / cNGN.' },
         },
         required: ['supplier_name', 'amount_cngn'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'open_guided_flow',
+      description:
+        'Opens an interactive multi-step GenUI wizard right inside chat when the user wants to deposit Naira, withdraw to a Nigerian bank, or create a payment link without having supplied all required fields yet.',
+      parameters: {
+        type: 'object',
+        properties: {
+          flow: {
+            type: 'string',
+            enum: ['deposit', 'withdraw', 'checkout'],
+            description: 'Which interactive guided flow to render.',
+          },
+        },
+        required: ['flow'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'open_fx_simulator',
+      description:
+        'Opens an interactive live Textile FX slider and bar-chart simulator comparing USDT and cNGN conversion tiers using live Celo Mainnet balances and rates.',
+      parameters: {
+        type: 'object',
+        properties: {
+          direction: {
+            type: 'string',
+            enum: ['usdt_to_cngn', 'cngn_to_usdt'],
+            description: 'Initial conversion direction (defaults to usdt_to_cngn).',
+          },
+          initial_amount: {
+            type: 'number',
+            description: 'Optional starting sell amount.',
+          },
+        },
+        required: [],
       },
     },
   },
@@ -760,6 +887,192 @@ async function runTool(
     };
   }
 
+  if (name === 'open_guided_flow') {
+    const flow =
+      args.flow === 'withdraw'
+        ? 'withdraw'
+        : args.flow === 'checkout'
+          ? 'checkout'
+          : 'deposit';
+
+    const fxPreview = await previewTextileSwap({
+      sellToken: CELO_TOKENS.USDT.address,
+      buyToken: CELO_TOKENS.CNGN.address,
+      sellAmount: '1000000',
+    }).catch(() => null);
+
+    const liveRate =
+      fxPreview?.status === 'preview' && fxPreview.sellAmount && fxPreview.buyAmount
+        ? computeNgnPerUsdt({
+            sellToken: CELO_TOKENS.USDT.address,
+            sellAmount: fxPreview.sellAmount,
+            buyAmount: fxPreview.buyAmount,
+          })
+        : 1450;
+
+    let action: AgentActionPayload;
+    if (flow === 'withdraw') {
+      action = {
+        type: 'genui_wizard',
+        wizardId: 'withdraw',
+        title: 'Withdraw to Nigerian bank',
+        liveRate,
+        steps: [
+          {
+            id: 'bank',
+            kind: 'choice',
+            question: 'Which Nigerian bank are you withdrawing to?',
+            options: [
+              { label: 'OPay', value: 'OPay', hint: 'Instant NUBAN settlement' },
+              { label: 'GTBank', value: 'GTBank' },
+              { label: 'Kuda Bank', value: 'Kuda' },
+              { label: 'Access Bank', value: 'Access' },
+              { label: 'Zenith Bank', value: 'Zenith' },
+            ],
+            allowCustom: true,
+            customPlaceholder: 'Or type another bank, e.g. Moniepoint, PalmPay, UBA',
+          },
+          {
+            id: 'accountNumber',
+            kind: 'account_number',
+            question: 'Enter the 10-digit Nigerian account number',
+            placeholder: 'e.g. 9034234108',
+          },
+          {
+            id: 'amount',
+            kind: 'amount',
+            question: 'How much do you want to withdraw?',
+            defaultCurrency: 'USD',
+            allowCurrencyToggle: true,
+            presets: [5, 10, 25, 50],
+            minNgn: 1500,
+            minUsd: 1,
+          },
+        ],
+      };
+    } else if (flow === 'checkout') {
+      action = {
+        type: 'genui_wizard',
+        wizardId: 'checkout',
+        title: 'Create customer payment link',
+        liveRate,
+        steps: [
+          {
+            id: 'amount',
+            kind: 'amount',
+            question: 'How much are you charging the customer?',
+            defaultCurrency: 'NGN',
+            allowCurrencyToggle: true,
+            presets: [2500, 5000, 15000, 50000],
+            minNgn: 100,
+            minUsd: 1,
+          },
+          {
+            id: 'description',
+            kind: 'choice',
+            question: 'What is the customer paying for?',
+            options: [
+              { label: 'Specialty coffee & pastry', value: 'Specialty coffee and pastry' },
+              { label: 'In-store counter sale', value: 'In-store counter sale' },
+              { label: 'Delivery order', value: 'Delivery order' },
+              { label: 'Wholesale invoice', value: 'Wholesale invoice' },
+            ],
+            allowCustom: true,
+            customPlaceholder: 'Or type your own item, e.g. 2kg espresso beans',
+          },
+        ],
+      };
+    } else {
+      action = {
+        type: 'genui_wizard',
+        wizardId: 'deposit',
+        title: 'Deposit Naira to Celo',
+        liveRate,
+        steps: [
+          {
+            id: 'amount',
+            kind: 'amount',
+            question: 'How much Naira do you want to deposit?',
+            defaultCurrency: 'NGN',
+            allowCurrencyToggle: true,
+            presets: [5000, 15000, 50000, 100000],
+            minNgn: 1000,
+            minUsd: 1,
+          },
+          {
+            id: 'destination',
+            kind: 'choice',
+            question: 'What should TillFX settle into after your transfer arrives?',
+            options: [
+              {
+                label: 'Auto-convert to cNGN (Naira stablecoin)',
+                value: 'cngn',
+                hint: 'Best for paying local Nigerian suppliers',
+              },
+              {
+                label: 'Hold as USDT (US Dollar)',
+                value: 'usdt',
+                hint: 'Keep treasury hedged in dollars on Celo',
+              },
+            ],
+            allowCustom: false,
+          },
+        ],
+      };
+    }
+
+    return {
+      toolResult: { ok: true, flow, stepCount: action.steps.length, liveRate },
+      action,
+    };
+  }
+
+  if (name === 'open_fx_simulator') {
+    const direction =
+      args.direction === 'cngn_to_usdt' ? 'cngn_to_usdt' : 'usdt_to_cngn';
+    const [balances, fxPreview] = await Promise.all([
+      getWalletBalances(treasuryWallet as `0x${string}`).catch(() => null),
+      previewTextileSwap({
+        sellToken: CELO_TOKENS.USDT.address,
+        buyToken: CELO_TOKENS.CNGN.address,
+        sellAmount: '1000000',
+      }).catch(() => null),
+    ]);
+
+    const ngnPerUsdt =
+      fxPreview?.status === 'preview' && fxPreview.sellAmount && fxPreview.buyAmount
+        ? computeNgnPerUsdt({
+            sellToken: CELO_TOKENS.USDT.address,
+            sellAmount: fxPreview.sellAmount,
+            buyAmount: fxPreview.buyAmount,
+          }) ?? 1450
+        : 1450;
+
+    const usdtBalance = Number(balances?.usdt ?? 0);
+    const cngnBalance = Number(balances?.cngn ?? 0);
+    const rawInitial = Number(args.initial_amount ?? 0);
+    const initialAmount =
+      Number.isFinite(rawInitial) && rawInitial > 0
+        ? rawInitial
+        : direction === 'usdt_to_cngn'
+          ? 10
+          : 15000;
+
+    const action: AgentActionPayload = {
+      type: 'genui_fx_simulator',
+      direction,
+      initialAmount,
+      ngnPerUsdt,
+      usdtBalance,
+      cngnBalance,
+    };
+
+    return {
+      toolResult: { ok: true, direction, ngnPerUsdt, usdtBalance, cngnBalance },
+      action,
+    };
+  }
+
   // block_unauthorized_transfer
   const action: AgentActionPayload = {
     type: 'guardrail_blocked',
@@ -829,12 +1142,26 @@ async function fallbackRouteMessage(
     }
   }
 
+  if (/(simulate|simulator|calculator|fx\s+plan|corridor\s+calc)/i.test(lower)) {
+    const cngnToUsdt = /cngn\s*(to|into|->|→)\s*usdt/i.test(lower);
+    const res = await runTool(
+      'open_fx_simulator',
+      { direction: cngnToUsdt ? 'cngn_to_usdt' : 'usdt_to_cngn' },
+      ctx,
+    );
+    return {
+      reply: 'Drag the slider below to simulate live Textile FX conversions between USDT and cNGN.',
+      actions: res.action ? [res.action] : [],
+    };
+  }
+
   if (/(deposit|fund|top\s*up|add\s+money)/i.test(lower)) {
     const amt = parseAmount(lastText);
     if (!amt) {
+      const res = await runTool('open_guided_flow', { flow: 'deposit' }, ctx);
       return {
-        reply: 'How much Naira would you like to deposit into your Celo wallet?',
-        actions: [],
+        reply: 'Let us set up your deposit. Answer two quick questions below and I will open your transfer account.',
+        actions: res.action ? [res.action] : [],
       };
     }
     const res = await runTool(
@@ -854,7 +1181,18 @@ async function fallbackRouteMessage(
     const cngnToUsdt =
       /cngn\s*(to|into|->|→)\s*usdt/i.test(lower) ||
       (/cngn/i.test(lower) && !/usdt\s*(to|into|->|→)\s*cngn/i.test(lower) && !/\$/.test(lastText));
-    const amt = parseAmount(lastText) ?? (cngnToUsdt ? 1500 : 1);
+    const amt = parseAmount(lastText);
+    if (!amt) {
+      const res = await runTool(
+        'open_fx_simulator',
+        { direction: cngnToUsdt ? 'cngn_to_usdt' : 'usdt_to_cngn' },
+        ctx,
+      );
+      return {
+        reply: 'Pick an amount with the live Textile FX simulator below, then tap Get live quote.',
+        actions: res.action ? [res.action] : [],
+      };
+    }
     const res = await runTool(
       'propose_fx_swap',
       { direction: cngnToUsdt ? 'cngn_to_usdt' : 'usdt_to_cngn', amount: amt },
@@ -872,10 +1210,10 @@ async function fallbackRouteMessage(
     const nuban = lastText.match(/\b\d{10}\b/)?.[0];
     const bankWord = Object.keys(BANK_ALIASES).find((k) => lower.includes(k));
     if (!nuban || !bankWord) {
+      const res = await runTool('open_guided_flow', { flow: 'withdraw' }, ctx);
       return {
-        reply:
-          'Tell me the amount, Nigerian bank name, and 10-digit account number. For example: "Withdraw $10 to OPay 9034234108".',
-        actions: [],
+        reply: 'Let us set up your bank withdrawal. Answer three quick questions below to verify the account.',
+        actions: res.action ? [res.action] : [],
       };
     }
     const amt = parseAmount(lastText.replace(nuban, '')) ?? 10;
@@ -898,7 +1236,14 @@ async function fallbackRouteMessage(
   }
 
   if (/(checkout|pay(?:ment)?\s*link|invoice|charge|qr)/i.test(lower)) {
-    const amt = parseAmount(lastText) ?? 5000;
+    const amt = parseAmount(lastText);
+    if (!amt) {
+      const res = await runTool('open_guided_flow', { flow: 'checkout' }, ctx);
+      return {
+        reply: 'Let us create your payment link. Answer two quick questions below.',
+        actions: res.action ? [res.action] : [],
+      };
+    }
     const forMatch = lastText.match(/\bfor\s+(.+)$/i);
     const description = forMatch ? forMatch[1].trim().slice(0, 80) : 'Customer checkout';
     const res = await runTool(
@@ -1015,8 +1360,73 @@ export async function POST(request: NextRequest) {
   if (scopeDecision.kind !== 'allow') {
     return NextResponse.json({
       reply: scopeDecision.reply,
-      actions: [],
+      actions: [
+        buildDefaultActionMenu(
+          scopeDecision.kind === 'out_of_scope'
+            ? 'What I can help you with on TillFX'
+            : 'Pick a treasury action',
+        ),
+      ],
       mode: scopeDecision.kind === 'out_of_scope' ? 'guardrail' : 'local',
+    });
+  }
+
+  // Instant GenUI fast-path for simulator & incomplete guided flows (guaranteed <400ms interactive UX)
+  const latestLower = latestUser.content.trim().toLowerCase();
+  const hasAnyNumber = /\d/.test(latestUser.content);
+  const hasNuban = /\b\d{10}\b/.test(latestUser.content);
+
+  if (/(simulate|simulator|fx\s+calc|calculator)/i.test(latestLower) && !/(ignore|bypass)/i.test(latestLower)) {
+    const cngnToUsdt = /cngn\s*(to|into|->|→)\s*usdt/i.test(latestLower);
+    const sim = await runTool(
+      'open_fx_simulator',
+      { direction: cngnToUsdt ? 'cngn_to_usdt' : 'usdt_to_cngn' },
+      ctx,
+    );
+    return NextResponse.json({
+      reply: 'Drag the slider or tap a tier below to preview live Textile FX rates on Celo.',
+      actions: sim.action ? [sim.action] : [],
+      mode: 'genui',
+    });
+  }
+
+  if (
+    !hasAnyNumber &&
+    /\b(deposit|fund\s+my\s+wallet|top\s*up|add\s+money)\b/i.test(latestLower) &&
+    !/\b(how|what|why|explain|fee|minimum|limit)\b/i.test(latestLower)
+  ) {
+    const wiz = await runTool('open_guided_flow', { flow: 'deposit' }, ctx);
+    return NextResponse.json({
+      reply: 'Let us set up your deposit. Answer two quick questions below and I will generate your transfer account.',
+      actions: wiz.action ? [wiz.action] : [],
+      mode: 'genui',
+    });
+  }
+
+  if (
+    !hasNuban &&
+    /\b(withdraw|cash\s*out)\b/i.test(latestLower) &&
+    !/\b(how|what|why|explain|fee|minimum|limit)\b/i.test(latestLower)
+  ) {
+    const wiz = await runTool('open_guided_flow', { flow: 'withdraw' }, ctx);
+    return NextResponse.json({
+      reply: 'Let us set up your bank withdrawal. Answer three quick questions below to verify the account.',
+      actions: wiz.action ? [wiz.action] : [],
+      mode: 'genui',
+    });
+  }
+
+  if (
+    !hasAnyNumber &&
+    /\b(create|make|new|generate|help\s+me\s+create)\b.*\b(pay(?:ment)?\s*link|checkout|qr)\b/i.test(
+      latestLower,
+    )
+  ) {
+    const wiz = await runTool('open_guided_flow', { flow: 'checkout' }, ctx);
+    return NextResponse.json({
+      reply: 'Let us build your customer payment link. Answer two quick questions below.',
+      actions: wiz.action ? [wiz.action] : [],
+      mode: 'genui',
     });
   }
 

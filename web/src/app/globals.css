@@ -104,8 +104,21 @@ html.dark .bg-\[\#e7f5ee\],
 html.dark .bg-\[\#eef8f3\],
 html.dark .bg-\[\#e0f2ea\],
 html.dark .bg-\[\#f1f9f5\],
-html.dark .bg-\[\#f4fbf8\] {
-  background-color: rgba(38, 196, 133, 0.14) !important;
+html.dark .bg-\[\#f4fbf8\],
+html.dark .bg-\[\#d8eee5\] {
+  background-color: rgba(38, 196, 133, 0.16) !important;
+}
+
+html.dark .hover\:bg-\[\#bfe3d5\]:hover {
+  background-color: rgba(38, 196, 133, 0.26) !important;
+}
+
+html.dark .text-\[\#1f624c\] {
+  color: #6ee7b7 !important;
+}
+
+html.dark .bg-\[\#e6eae8\] {
+  background-color: #24302b !important;
 }
 
 html.dark .bg-\[\#fef6e4\],

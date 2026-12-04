@@ -55,6 +55,10 @@ describe('TillFX agent guardrails', () => {
   it('allows legitimate Nigerian treasury commands and in-scope follow-ups', () => {
     const validPrompts = [
       'Deposit ₦15,000 into my wallet and convert to cNGN',
+      'Help me deposit Naira',
+      'Simulate USDT to cNGN conversion',
+      'Help me withdraw to a Nigerian bank',
+      'Help me create a customer payment link',
       'Convert $1 USDT to cNGN',
       'Withdraw $10 to OPay 9034234108',
       'Create a ₦5,000 payment link for specialty coffee',

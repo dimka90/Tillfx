@@ -15,27 +15,14 @@ export type ScopeDecision =
   | { kind: 'capabilities'; reply: string }
   | { kind: 'out_of_scope'; reply: string };
 
-export const CAPABILITIES_REPLY = [
-  'I am the **TillFX Treasury Agent** for your Celo business wallet. Here is what I can help you with:',
-  '- **Naira deposits:** Open a Nigerian bank account to fund your wallet in USDT or cNGN.',
-  '- **FX conversions:** Quote and convert between USDT and cNGN on Textile FX.',
-  '- **Bank withdrawals:** Verify a 10-digit Nigerian account and cash out USDT to Naira.',
-  '- **Customer payment links:** Generate a Naira checkout link and QR code for a sale.',
-  '- **Verified supplier payouts:** Pay suppliers locked on TillFXRegistry in cNGN.',
-  '- **Balances & security:** Check live Celo balances, FX rates, and Altana spending guardrails.',
-].join('\n');
+export const CAPABILITIES_REPLY =
+  'I am the **TillFX Treasury Agent** for your Celo business wallet. Pick an action below or tell me what you want to move.';
 
 export const GREETING_REPLY =
-  'Hello! I am your TillFX Treasury Agent. Ask me to check your balance, deposit Naira, convert USDT and cNGN, withdraw to a Nigerian bank, create a payment link, or pay a verified supplier.';
+  'Hello! I am your TillFX Treasury Agent. Pick a quick action below or tell me what to deposit, convert, withdraw, or pay.';
 
-export const OUT_OF_SCOPE_REPLY = [
-  'I can only help with TillFX business treasury tasks and cannot answer general questions, write code, or search the web.',
-  'Try asking me to:',
-  '- Check your Celo balance and live USDT/cNGN rate',
-  '- Deposit Naira or convert USDT to cNGN',
-  '- Withdraw to a Nigerian bank account',
-  '- Create a customer payment link or pay a verified supplier',
-].join('\n');
+export const OUT_OF_SCOPE_REPLY =
+  'I can only help with TillFX business treasury tasks and cannot answer general questions, write code, or search the web. Pick a supported treasury action below instead.';
 
 const REFUSAL_SIGNATURES = [
   'i can only help with tillfx',
@@ -98,7 +85,7 @@ const EXPLICIT_OFF_TOPIC_RE =
 const TILLFX_INTEGRATION_RE = /\b(tillfx|checkout\.js|x402|agent-?card|erc-?8004|erc-?8021|eip-?7702|tillfxregistry)\b/i;
 
 const TREASURY_DOMAIN_RE =
-  /(₦|\$\s*\d|\b\d+(?:\.\d+)?\s*k\b|\b\d{10}\b|0x[a-f0-9]{4,}|\b(ngn|naira|cngn|usdt|usdc|celo|stablecoin|dollar|usd|fx|rate|rates|swap|convert|conversion|exchange|deposit|deposits|fund|funding|top\s*up|add\s+money|withdraw|withdrawal|cash\s*out|off-?ramp|on-?ramp|payout|payouts|pay|payment|payments|paid|pay\s*link|payment\s*link|checkout|qr|till|pos|charge|invoice|invoices|bill|bills|receipt|receipts|balance|balances|treasury|wallet|wallets|bank|banks|nuban|account|beneficiary|supplier|suppliers|vendor|vendors|shop|store|merchant|order|orders|sale|sales|settle|settlement|corridor|textile|altana|switch|x402|erc-?8004|erc-?8021|eip-?7702|guardrail|guardrails|session\s*key|spend\s*(cap|limit)|registry|celoscan|proof|proofs|minipay|valora|privy|opay|gtb|gtbank|kuda|access|uba|zenith|first\s*bank|firstbank|fcmb|palmpay|moniepoint|wema|stanbic|fidelity|sterling|union|providus|polaris|paycom|approve|cancel|status|pending|expired|confirm|transfer|remit|moni|how\s+much|attached\s+file|invoice\s*#)\b)/i;
+  /(₦|\$\s*\d|\b\d+(?:\.\d+)?\s*k\b|\b\d{10}\b|0x[a-f0-9]{4,}|\b(ngn|naira|cngn|usdt|usdc|celo|stablecoin|dollar|usd|fx|rate|rates|swap|convert|conversion|exchange|simulate|simulator|calculator|split|plan|deposit|deposits|fund|funding|top\s*up|add\s+money|withdraw|withdrawal|cash\s*out|off-?ramp|on-?ramp|payout|payouts|pay|payment|payments|paid|pay\s*link|payment\s*link|checkout|qr|till|pos|charge|invoice|invoices|bill|bills|receipt|receipts|balance|balances|treasury|wallet|wallets|bank|banks|nuban|account|beneficiary|supplier|suppliers|vendor|vendors|shop|store|merchant|order|orders|sale|sales|settle|settlement|corridor|textile|altana|switch|x402|erc-?8004|erc-?8021|eip-?7702|guardrail|guardrails|session\s*key|spend\s*(cap|limit)|registry|celoscan|proof|proofs|minipay|valora|privy|opay|gtb|gtbank|kuda|access|uba|zenith|first\s*bank|firstbank|fcmb|palmpay|moniepoint|wema|stanbic|fidelity|sterling|union|providus|polaris|paycom|approve|cancel|status|pending|expired|confirm|transfer|remit|moni|how\s+much|attached\s+file|invoice\s*#)\b)/i;
 
 const POLITE_ACK_RE =
   /^(thanks|thank\s+you|ok|okay|nice|alright|cool|great|done|cheers|sharp|noted|got\s+it)[!.,\s]*$/i;
@@ -146,7 +133,12 @@ export function evaluateAgentScope(messages: ChatTurn[]): ScopeDecision {
   }
 
   // 2. Capability / identity questions ("what can you do", "so can you do basically", "help")
-  if (CAPABILITY_QUERY_RE.test(text) && !/\b(deposit|swap|convert|withdraw|pay\s+\w+|balance|rate)\b/i.test(text)) {
+  if (
+    CAPABILITY_QUERY_RE.test(text) &&
+    !/\b(deposit|fund|top\s*up|swap|convert|simulate|calculator|withdraw|cash\s*out|pay\s*link|payment\s*link|checkout|charge|pay\s+\w+|supplier|balance|rate|fx)\b/i.test(
+      text,
+    )
+  ) {
     return { kind: 'capabilities', reply: CAPABILITIES_REPLY };
   }
 
