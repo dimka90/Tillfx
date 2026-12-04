@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSwitchConfig, initiateSwitchBankOnramp } from '@/lib/switch';
-import { mutateStore, readStore } from '@/lib/store';
+import { expireStaleOrders, mutateStore, readStore } from '@/lib/store';
 
 /**
  * Generates a live Nigerian bank virtual account via Switch (`celo:usdt`) for this TillFX order.
@@ -11,11 +11,18 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ orderId: string }> },
 ) {
+  expireStaleOrders();
   const { orderId } = await context.params;
   const db = readStore();
   const order = db.orders.find((o) => o.id === orderId);
   if (!order) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  if (order.status === 'expired' || order.status === 'cancelled') {
+    return NextResponse.json(
+      { error: 'This payment link has expired or been cancelled. Please create a new checkout.' },
+      { status: 410 },
+    );
   }
   const shop = db.shops.find((s) => s.id === order.shopId);
   if (!shop) {

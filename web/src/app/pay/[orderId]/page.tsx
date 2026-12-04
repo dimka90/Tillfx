@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { CheckoutClient } from '@/components/checkout-client';
-import { readStore } from '@/lib/store';
+import { expireStaleOrders, readStore } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +31,7 @@ export default async function PayOrderPage({
   const { embed } = await searchParams;
   const isEmbedded = embed === '1' || embed === 'true';
 
+  expireStaleOrders();
   const db = readStore();
   const order = db.orders.find((o) => o.id === orderId);
   const shop = order ? db.shops.find((s) => s.id === order.shopId) : null;

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { mutateStore, readStore } from '@/lib/store';
+import { expireStaleOrders, mutateStore, readStore } from '@/lib/store';
 import { getSwitchConfig, getSwitchPaymentStatus } from '@/lib/switch';
 
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ orderId: string }> },
 ) {
+  expireStaleOrders();
   const { orderId } = await context.params;
   const db = readStore();
   const initialOrder = db.orders.find((o) => o.id === orderId);
@@ -52,4 +53,32 @@ export async function GET(
       registryTxHash: shop.registryTxHash,
     },
   });
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ orderId: string }> },
+) {
+  const { orderId } = await context.params;
+  const db = readStore();
+  const existing = db.orders.find((o) => o.id === orderId);
+  if (!existing) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  if (existing.status === 'paid' || existing.status === 'swept') {
+    return NextResponse.json(
+      { error: 'Paid orders cannot be cancelled.' },
+      { status: 400 },
+    );
+  }
+
+  const updated = mutateStore((d) => {
+    const target = d.orders.find((o) => o.id === orderId);
+    if (!target) return null;
+    target.status = 'cancelled';
+    target.switchReference = null;
+    return target;
+  });
+
+  return NextResponse.json({ ok: true, order: updated });
 }

@@ -39,7 +39,7 @@ interface OrderRecord {
   amountNgnMinor: string;
   amountUsdtMinor: string;
   paymentMethod: string;
-  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed';
+  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed' | 'expired' | 'cancelled';
   txHash: string | null;
   createdAt: string;
 }
@@ -51,10 +51,44 @@ const PRESETS = [
   { value: 50000, label: '₦50k' },
 ];
 
+const ORDER_TTL_MS = 30 * 60 * 1000;
+
 function formatUsdt2(minor: string): string {
   const n = Number(formatMinorUnits(minor));
   if (!Number.isFinite(n)) return '$0.00';
   return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function getOrderStateDisplay(ord: OrderRecord, nowMs: number) {
+  if (ord.status === 'paid' || ord.status === 'swept') {
+    return {
+      kind: 'paid' as const,
+      label: 'Paid',
+      dotClass: 'bg-[var(--brand)]',
+    };
+  }
+  if (ord.status === 'cancelled') {
+    return {
+      kind: 'closed' as const,
+      label: 'Cancelled',
+      dotClass: 'bg-[#a3aba7]',
+    };
+  }
+  const createdMs = Date.parse(ord.createdAt);
+  const remainingMs = Number.isNaN(createdMs) ? ORDER_TTL_MS : createdMs + ORDER_TTL_MS - nowMs;
+  if (ord.status === 'expired' || remainingMs <= 0) {
+    return {
+      kind: 'closed' as const,
+      label: 'Expired',
+      dotClass: 'bg-[var(--danger)]',
+    };
+  }
+  const minsLeft = Math.max(1, Math.ceil(remainingMs / 60_000));
+  return {
+    kind: 'pending' as const,
+    label: `Pending · ${minsLeft}m left`,
+    dotClass: 'bg-[#d9a23b]',
+  };
 }
 
 export function TillClient() {
@@ -70,6 +104,8 @@ export function TillClient() {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [salesPage, setSalesPage] = useState(1);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +144,25 @@ export function TillClient() {
 
   useEffect(() => {
     void loadData();
+    const id = window.setInterval(() => setNowMs(Date.now()), 15_000);
+    return () => window.clearInterval(id);
   }, [loadData]);
+
+  async function handleCancelSale(orderId: string) {
+    setCancellingId(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (activeOrder?.id === orderId) {
+          setActiveOrder(null);
+          setQrDataUrl('');
+        }
+        await loadData();
+      }
+    } finally {
+      setCancellingId(null);
+    }
+  }
 
   useEffect(() => {
     if (!shopMenuOpen) return;
@@ -507,42 +561,44 @@ export function TillClient() {
               <>
                 <div className="mt-3 divide-y divide-[#f2f4f3]">
                   {visibleOrders.map((ord) => {
-                    const paid = ord.status === 'paid' || ord.status === 'swept';
+                    const state = getOrderStateDisplay(ord, nowMs);
+                    const paid = state.kind === 'paid';
+                    const closed = state.kind === 'closed';
                     return (
-                      <Link
+                      <div
                         key={ord.id}
-                        href={`/pay/${ord.id}`}
-                        className="group flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-[#f7f9f8]"
+                        className={`group flex items-center justify-between gap-2 rounded-xl px-2 py-3 transition-colors hover:bg-[#f7f9f8] ${
+                          closed ? 'opacity-65' : ''
+                        }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3.5">
-                          <span
-                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
-                              paid
-                                ? 'bg-[#e7f5ee] text-[var(--brand)]'
-                                : 'bg-[#f3f5f4] text-[#6d7774]'
-                            }`}
-                          >
-                            <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
-                              {ord.description}
-                            </p>
-                            <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  paid ? 'bg-[var(--brand)]' : 'bg-[#d9a23b]'
-                                }`}
-                              />
-                              <span>{paid ? 'Paid' : 'Pending'}</span>
-                              <span>·</span>
-                              <span className="font-mono text-[11px]">#{ord.reference}</span>
-                            </p>
+                        <Link
+                          href={`/pay/${ord.id}`}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-3"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <span
+                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                                paid
+                                  ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                                  : 'bg-[#f3f5f4] text-[#6d7774]'
+                              }`}
+                            >
+                              <ArrowDownLeft className="h-4 w-4" strokeWidth={2} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                                {ord.description}
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#737e7a]">
+                                <span className={`h-1.5 w-1.5 rounded-full ${state.dotClass}`} />
+                                <span>{state.label}</span>
+                                <span>·</span>
+                                <span className="font-mono text-[11px]">#{ord.reference}</span>
+                              </p>
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex shrink-0 items-center gap-2.5">
-                          <div className="tnum text-right">
+                          <div className="tnum shrink-0 text-right">
                             <p className="font-mono text-[13.5px] font-semibold text-[var(--ink)]">
                               ₦{Number(formatMinorUnits(ord.amountNgnMinor)).toLocaleString('en-NG')}
                             </p>
@@ -550,9 +606,27 @@ export function TillClient() {
                               {formatUsdt2(ord.amountUsdtMinor)} USDT
                             </p>
                           </div>
-                          <ChevronRight className="h-4 w-4 text-[#b3bcb8] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
-                        </div>
-                      </Link>
+                        </Link>
+
+                        {state.kind === 'pending' ? (
+                          <button
+                            type="button"
+                            disabled={cancellingId === ord.id}
+                            onClick={() => void handleCancelSale(ord.id)}
+                            className="ml-1 shrink-0 cursor-pointer rounded-lg border border-[#e0e4e2] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#525c59] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)] disabled:opacity-50"
+                          >
+                            {cancellingId === ord.id ? '…' : 'Cancel'}
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/pay/${ord.id}`}
+                            aria-label={`View sale ${ord.reference}`}
+                            className="shrink-0 pl-1 text-[#b3bcb8] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </Link>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

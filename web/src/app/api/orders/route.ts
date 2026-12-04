@@ -5,6 +5,7 @@ import { CELO_TOKENS } from '@/lib/celo';
 import { getAgentAddress } from '@/lib/registry-client';
 import {
   createShopRecord,
+  expireStaleOrders,
   mutateStore,
   type OrderRecord,
   readStore,
@@ -32,6 +33,7 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
+  expireStaleOrders();
   const shopId = request.nextUrl.searchParams.get('shopId');
   const db = readStore();
   const orders = shopId ? db.orders.filter((o) => o.shopId === shopId) : db.orders;

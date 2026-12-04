@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Address, Hex } from 'viem';
 import { formatMinorUnits, requireAttributionTag } from '@/lib/celo';
-import { mutateStore, readStore, recordProof } from '@/lib/store';
+import { expireStaleOrders, mutateStore, readStore, recordProof } from '@/lib/store';
 import {
   buildOrderX402Challenge,
   encodeX402Header,
@@ -16,11 +16,18 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ orderId: string }> },
 ) {
+  expireStaleOrders();
   const { orderId } = await context.params;
   const db = readStore();
   const order = db.orders.find((o) => o.id === orderId);
   if (!order) {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  if (order.status === 'expired' || order.status === 'cancelled') {
+    return NextResponse.json(
+      { error: 'Order has expired or been cancelled.' },
+      { status: 410 },
+    );
   }
   const shop = db.shops.find((s) => s.id === order.shopId);
   if (!shop) {

@@ -32,7 +32,7 @@ interface OrderData {
   amountNgnMinor: string;
   amountUsdtMinor: string;
   paymentMethod: string;
-  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed';
+  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed' | 'expired' | 'cancelled';
   payerAddress: string | null;
   txHash: string | null;
   switchReference: string | null;
@@ -121,6 +121,8 @@ function friendlyWalletError(err: unknown): string {
 
 function formatOrderStatusLabel(status: OrderData['status'], monitoring: boolean): string {
   if (status === 'paid' || status === 'swept') return 'Paid';
+  if (status === 'expired') return 'Expired';
+  if (status === 'cancelled') return 'Cancelled';
   if (monitoring) return 'Monitoring transfer…';
   if (status === 'awaiting_deposit') return 'Awaiting transfer';
   if (status === 'failed') return 'Failed';
@@ -170,6 +172,7 @@ export function CheckoutClient({
   const attributionTag =
     process.env.NEXT_PUBLIC_CELO_ATTRIBUTION_TAG || 'celo_5fd48c169d70';
   const isPaid = order.status === 'paid' || order.status === 'swept';
+  const isClosed = order.status === 'expired' || order.status === 'cancelled';
 
   const origin =
     typeof window !== 'undefined'
@@ -217,9 +220,9 @@ export function CheckoutClient({
   }, [orderId]);
 
   useEffect(() => {
-    if (isPaid) {
+    if (isPaid || isClosed) {
       stopBankMonitoring();
-      if (embedded && !notifiedParentRef.current && typeof window !== 'undefined') {
+      if (isPaid && embedded && !notifiedParentRef.current && typeof window !== 'undefined') {
         notifiedParentRef.current = true;
         window.parent.postMessage({ type: 'TILLFX_CHECKOUT_PAID', order }, '*');
       }
@@ -229,7 +232,7 @@ export function CheckoutClient({
       void pollOrder();
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [isPaid, embedded, order, pollOrder, stopBankMonitoring]);
+  }, [isPaid, isClosed, embedded, order, pollOrder, stopBankMonitoring]);
 
   function copyText(key: string, text: string) {
     void navigator.clipboard.writeText(text);
@@ -514,11 +517,13 @@ export function CheckoutClient({
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold ${
                 isPaid
                   ? 'bg-[#e7f5ee] text-[var(--brand)]'
-                  : bankMonitoring
-                    ? 'bg-[#e7f5ee] text-[var(--brand)]'
-                    : order.status === 'awaiting_deposit'
-                      ? 'bg-[#fef6e4] text-[#9a6700]'
-                      : 'bg-[#f2f4f3] text-[#525c59]'
+                  : isClosed
+                    ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                    : bankMonitoring
+                      ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                      : order.status === 'awaiting_deposit'
+                        ? 'bg-[#fef6e4] text-[#9a6700]'
+                        : 'bg-[#f2f4f3] text-[#525c59]'
               }`}
             >
               {isPaid ? (
@@ -551,8 +556,43 @@ export function CheckoutClient({
           </div>
         </div>
 
-        {/* Paid Receipt State */}
-        {isPaid ? (
+        {/* Paid or Closed/Expired State */}
+        {isClosed ? (
+          <div className="space-y-5 p-6 sm:p-7">
+            <div className="flex items-start gap-3.5 rounded-2xl bg-[#f7f9f8] p-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">
+                <Clock className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-bold text-[var(--ink)]">
+                  {order.status === 'expired' ? 'Payment link expired' : 'Payment cancelled'}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-[#525c59]">
+                  {order.status === 'expired'
+                    ? 'This checkout expired automatically after 30 minutes. Please do not send money to any previous account details for this order.'
+                    : 'This checkout was cancelled. Please do not send money to any previous account details for this order.'}
+                </p>
+              </div>
+            </div>
+
+            {embedded ? (
+              <button
+                type="button"
+                onClick={() => window.parent.postMessage({ type: 'TILLFX_CHECKOUT_CLOSE' }, '*')}
+                className="flex w-full cursor-pointer items-center justify-center rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#232a27]"
+              >
+                Close checkout
+              </button>
+            ) : (
+              <Link
+                href="/till"
+                className="flex w-full items-center justify-center rounded-[14px] bg-[var(--ink)] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#232a27]"
+              >
+                Create a new sale
+              </Link>
+            )}
+          </div>
+        ) : isPaid ? (
           <div className="space-y-5 p-6 sm:p-7">
             <div className="flex items-center gap-3.5 rounded-2xl bg-[#eef8f3] p-4">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e0f2ea] text-[var(--brand)]">

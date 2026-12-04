@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createShopRecord,
   createSupplierRecord,
+  expireStaleOrders,
   mutateStore,
+  ORDER_EXPIRY_MS,
   readStore,
   recordProof,
   toPublicSession,
@@ -108,5 +110,71 @@ describe('TillFX atomic local persistence store', () => {
     expect(pub.status).toBe('expired');
 
     mutateStore((d) => d.proofs.length, file);
+  });
+
+  it('auto-expires unpaid checkout orders older than 30 minutes while keeping fresh and paid orders', () => {
+    const file = tempStoreFile();
+    const now = Date.now();
+    mutateStore((d) => {
+      d.orders.push(
+        {
+          id: 'ord_stale',
+          shopId: 'shop_1',
+          reference: 'TFX-STALE',
+          description: 'Old unpaid order',
+          amountNgnMinor: '1500000000',
+          amountUsdtMinor: '1040000',
+          paymentMethod: 'switch_bank',
+          status: 'awaiting_deposit',
+          payerAddress: null,
+          txHash: null,
+          fxTxHash: null,
+          switchReference: 'ref-old',
+          createdAt: new Date(now - ORDER_EXPIRY_MS - 5_000).toISOString(),
+          paidAt: null,
+        },
+        {
+          id: 'ord_fresh',
+          shopId: 'shop_1',
+          reference: 'TFX-FRESH',
+          description: 'Fresh order',
+          amountNgnMinor: '1500000000',
+          amountUsdtMinor: '1040000',
+          paymentMethod: 'cngn_wallet',
+          status: 'pending',
+          payerAddress: null,
+          txHash: null,
+          fxTxHash: null,
+          switchReference: null,
+          createdAt: new Date(now - 5 * 60_000).toISOString(),
+          paidAt: null,
+        },
+        {
+          id: 'ord_paid',
+          shopId: 'shop_1',
+          reference: 'TFX-PAID',
+          description: 'Old paid order',
+          amountNgnMinor: '1500000000',
+          amountUsdtMinor: '1040000',
+          paymentMethod: 'x402',
+          status: 'paid',
+          payerAddress: null,
+          txHash: null,
+          fxTxHash: null,
+          switchReference: null,
+          createdAt: new Date(now - ORDER_EXPIRY_MS * 3).toISOString(),
+          paidAt: new Date(now - ORDER_EXPIRY_MS * 2).toISOString(),
+        },
+      );
+    }, file);
+
+    const expiredCount = expireStaleOrders(now, file);
+    expect(expiredCount).toBe(1);
+
+    const db = readStore(file);
+    expect(db.orders.find((o) => o.id === 'ord_stale')?.status).toBe('expired');
+    expect(db.orders.find((o) => o.id === 'ord_stale')?.switchReference).toBeNull();
+    expect(db.orders.find((o) => o.id === 'ord_fresh')?.status).toBe('pending');
+    expect(db.orders.find((o) => o.id === 'ord_paid')?.status).toBe('paid');
   });
 });

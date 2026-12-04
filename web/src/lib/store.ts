@@ -71,7 +71,7 @@ export interface OrderRecord {
   amountNgnMinor: string;
   amountUsdtMinor: string;
   paymentMethod: 'cngn_wallet' | 'usdt_wallet' | 'x402' | 'switch_bank';
-  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed';
+  status: 'pending' | 'awaiting_deposit' | 'paid' | 'swept' | 'failed' | 'expired' | 'cancelled';
   payerAddress: Address | null;
   txHash: Hex | null;
   fxTxHash: Hex | null;
@@ -371,6 +371,36 @@ export function recordProof(
     db.proofs.unshift(proof);
     return proof;
   }, filePath);
+}
+
+export const ORDER_EXPIRY_MS = 30 * 60 * 1000;
+
+/**
+ * Automatically expires unpaid checkout orders older than 30 minutes (matching the
+ * 30-minute Switch virtual account and Textile FX quote window).
+ */
+export function expireStaleOrders(nowMs = Date.now(), filePath?: string): number {
+  const db = readStore(filePath);
+  const staleIds: string[] = [];
+  for (const ord of db.orders) {
+    if (ord.status !== 'pending' && ord.status !== 'awaiting_deposit') continue;
+    const createdMs = Date.parse(ord.createdAt);
+    if (!Number.isNaN(createdMs) && nowMs - createdMs >= ORDER_EXPIRY_MS) {
+      staleIds.push(ord.id);
+    }
+  }
+  if (staleIds.length === 0) return 0;
+
+  const staleSet = new Set(staleIds);
+  mutateStore((d) => {
+    for (const ord of d.orders) {
+      if (staleSet.has(ord.id) && (ord.status === 'pending' || ord.status === 'awaiting_deposit')) {
+        ord.status = 'expired';
+        ord.switchReference = null;
+      }
+    }
+  }, filePath);
+  return staleIds.length;
 }
 
 /** Strips sensitive serialized session material before returning session state to browsers. */
