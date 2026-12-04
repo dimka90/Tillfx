@@ -1,0 +1,11 @@
+.git/
+node_modules/
+.pnpm-store/
+web/.next/
+web/.data/
+.data/
+contracts/
+*.log
+.env
+.env.*
+!.env.example
