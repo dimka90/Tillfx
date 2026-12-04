@@ -4,6 +4,11 @@
 
 Built from scratch for **Agents Open for Business** (Loops House · Celo Mainnet).
 
+- **Live App:** [`https://tillfx.up.railway.app`](https://tillfx.up.railway.app)
+- **Live On-Chain Proofs:** [`https://tillfx.up.railway.app/proof`](https://tillfx.up.railway.app/proof)
+- **Live 2-Line Storefront Demo:** [`https://tillfx.up.railway.app/demo-shop`](https://tillfx.up.railway.app/demo-shop)
+- **ERC-8004 Agent Card:** [`https://tillfx.up.railway.app/api/agent-card`](https://tillfx.up.railway.app/api/agent-card) · [8004scan `#10199`](https://8004scan.io/agent/42220/10199)
+
 ---
 
 ## Problem & Solution
@@ -127,7 +132,7 @@ cp .env.example .env
 pnpm install
 pnpm test:contracts    # Foundry: 5/5 Confirmation of Payee & anti-spoofing tests
 pnpm typecheck         # TypeScript strict check
-pnpm test              # Vitest: 19/19 unit tests (Auth, ERC-8021, Textile FX, Altana, Switch, x402, BillGuard)
+pnpm test              # Vitest: 20/20 unit tests (Auth, ERC-8021, Textile FX, Altana, Switch, x402, BillGuard, Order Expiry)
 pnpm build             # Next.js production build
 pnpm fx:check          # Live Textile FX Celo Mainnet USDT <-> cNGN quotes
 pnpm verify:tags       # Audits on-chain ERC-8021 tags via @celo/attribution-tags
