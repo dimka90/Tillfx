@@ -25,7 +25,6 @@ const PUBLIC_LINKS = [
   { href: '/#business', label: 'Business' },
   { href: '/#agents', label: 'Agents' },
   { href: '/demo-shop', label: 'Demo shop' },
-  { href: '/till', label: 'QR Till' },
   { href: '/proof', label: 'Proof of payment' },
 ];
 
