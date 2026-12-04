@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ArrowRight,
   Check,
   ChevronDown,
   Copy,
@@ -19,11 +18,18 @@ import {
 import { useTillFXAuth } from '@/components/auth-provider';
 import { BrandLogo } from '@/components/brand-logo';
 
-const CENTER_LINKS = [
+const PUBLIC_LINKS = [
   { href: '/#business', label: 'Business' },
   { href: '/#agents', label: 'Agents' },
   { href: '/demo-shop', label: 'Demo shop' },
   { href: '/till', label: 'QR Till' },
+  { href: '/proof', label: 'Proof of payment' },
+];
+
+const AUTH_LINKS = [
+  { href: '/dashboard', label: 'Dashboard' },
+  { href: '/till', label: 'Checkout' },
+  { href: '/demo-shop', label: 'Demo shop' },
   { href: '/proof', label: 'Proof of payment' },
 ];
 
@@ -71,17 +77,19 @@ export function TopNav() {
     setTimeout(() => setCopiedWallet(false), 1600);
   }
 
+  const navLinks = merchant ? AUTH_LINKS : PUBLIC_LINKS;
+
   return (
     <header className="sticky top-0 z-30 bg-[#fafaf7]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1260px] items-center justify-between gap-5 px-5 py-4.5 sm:px-8 lg:px-10">
-        <BrandLogo />
+        <BrandLogo href={merchant ? '/dashboard' : '/'} />
 
         {/* Centered floating white capsule nav pill */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-1 rounded-full border border-[#e5ebe7] bg-white px-3 py-2 shadow-[0_2px_12px_rgba(17,21,20,0.035)] md:flex"
         >
-          {CENTER_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
@@ -101,18 +109,9 @@ export function TopNav() {
 
         <div className="hidden items-center gap-2.5 md:flex">
           {loading ? (
-            <div className="h-10 w-44 rounded-full bg-[var(--panel)]" />
+            <div className="h-10 w-36 rounded-full bg-[var(--panel)]" />
           ) : merchant ? (
-            <>
-              <Link
-                href="/dashboard"
-                className="group inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-white shadow-[0_4px_12px_rgba(17,21,20,0.12)] transition-colors hover:bg-[#232a27]"
-              >
-                <span>Dashboard</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-
-              <div ref={menuRef} className="relative">
+            <div ref={menuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setAccountOpen((v) => !v)}
@@ -123,7 +122,7 @@ export function TopNav() {
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--ink)] font-display text-[11px] font-bold tracking-tight text-white">
                     {getInitials(merchant.businessName)}
                   </span>
-                  <span className="max-w-[130px] truncate">{merchant.businessName}</span>
+                  <span className="max-w-[140px] truncate">{merchant.businessName}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 text-[#737e7a] transition-transform ${
                       accountOpen ? 'rotate-180' : ''
@@ -217,8 +216,7 @@ export function TopNav() {
                     </button>
                   </div>
                 )}
-              </div>
-            </>
+            </div>
           ) : (
             <>
               <button
@@ -252,7 +250,7 @@ export function TopNav() {
       {mobileOpen && (
         <div className="border-y border-[var(--border)] bg-white px-5 py-4 md:hidden">
           <div className="flex flex-col gap-1.5">
-            {CENTER_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}

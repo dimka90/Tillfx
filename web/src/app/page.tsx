@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -21,7 +22,10 @@ import { HeroFeatureMarquee } from '@/components/hero-feature-marquee';
 import { HomeCodeCard } from '@/components/home-code-card';
 import { StartTillFXButton } from '@/components/home-cta-buttons';
 import { TopNav } from '@/components/nav';
+import { getCurrentMerchant } from '@/lib/auth';
 import { celoscanAddressUrl, celoscanTxUrl } from '@/lib/celo';
+
+export const dynamic = 'force-dynamic';
 
 const FAQS = [
   {
@@ -46,7 +50,12 @@ const FAQS = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const merchant = await getCurrentMerchant();
+  if (merchant) {
+    redirect('/dashboard');
+  }
+
   const registry =
     process.env.NEXT_PUBLIC_TILLFX_REGISTRY_ADDRESS ||
     '0x03d44c4127bd2ebf0d7c4216c072f217248f931e';
