@@ -131,28 +131,6 @@ export function WorkspaceShell({
 
         {/* Minimal Pinned Footer */}
         <div className="space-y-3 border-t border-[#eff2f0] px-1 pt-4">
-          <div className="flex items-center justify-between text-xs text-[#697370]">
-            <span>Appearance</span>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e3e7e5] bg-[#f4f6f5] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-[#f4b740]" />
-                  <span>Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-[#525c59]" />
-                  <span>Dark</span>
-                </>
-              )}
-            </button>
-          </div>
-
           {displayWallet && (
             <button
               type="button"
@@ -172,33 +150,63 @@ export function WorkspaceShell({
           )}
 
           {merchant ? (
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#eff2f0] font-display text-xs font-bold text-[var(--ink)]">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#eff2f0] font-display text-xs font-bold text-[var(--ink)]">
                   {merchant.businessName.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="truncate text-[12.5px] font-medium text-[var(--ink)]">
                   {merchant.email}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                title="Sign out"
-                aria-label="Sign out"
-                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--danger)]"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg bg-[#f2f4f3] text-[var(--ink)] transition-colors hover:bg-[#e6eae8]"
+                >
+                  {theme === 'dark' ? (
+                    <Sun className="h-3.5 w-3.5 text-[#f4b740]" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-[#737e7a] transition-colors hover:bg-[#f6f7f6] hover:text-[var(--danger)]"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => openAuthModal('/dashboard')}
-              className="w-full cursor-pointer rounded-xl bg-[var(--ink)] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
-            >
-              Sign in
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openAuthModal('/dashboard')}
+                className="flex-1 cursor-pointer rounded-xl bg-[var(--ink)] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#f2f4f3] text-[var(--ink)] transition-colors hover:bg-[#e6eae8]"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-3.5 w-3.5 text-[#f4b740]" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
           )}
         </div>
       </div>
