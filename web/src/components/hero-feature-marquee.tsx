@@ -38,8 +38,8 @@ export function HeroFeatureMarquee() {
   const [paused, setPaused] = useState(false);
 
   return (
-    <div className="relative border-y border-[var(--border)] bg-white/85 py-3.5 backdrop-blur-xs">
-      <div className="tillfx-marquee pr-16">
+    <div className="relative border-y border-[var(--border)] bg-white/90 py-5 backdrop-blur-xs">
+      <div className="tillfx-marquee pr-20">
         <div
           className="tillfx-marquee-track items-center"
           style={{ animationPlayState: paused ? 'paused' : 'running' }}
@@ -49,16 +49,16 @@ export function HeroFeatureMarquee() {
             return (
               <div
                 key={`${item.label}-${idx}`}
-                className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap"
+                className="inline-flex shrink-0 items-center gap-3.5 whitespace-nowrap"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-[#e3ebe7] bg-white text-[var(--brand)] shadow-[0_1px_2px_rgba(17,21,20,0.04)]">
-                  <Icon className="h-[16px] w-[16px]" strokeWidth={1.85} />
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] border border-[#e3ebe7] bg-white text-[var(--brand)] shadow-[0_2px_6px_rgba(17,21,20,0.045)]">
+                  <Icon className="h-[20px] w-[20px]" strokeWidth={1.9} />
                 </span>
-                <span className="text-[14px] font-medium tracking-[-0.01em] text-[var(--ink)]">
+                <span className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
                   {item.label}
                 </span>
                 {item.badge && (
-                  <span className="rounded-full bg-[var(--brand)] px-2.5 py-0.5 font-mono text-[10.5px] font-bold tracking-tight text-white">
+                  <span className="rounded-full bg-[var(--brand)] px-3 py-1 font-mono text-[11.5px] font-bold tracking-tight text-white">
                     {item.badge}
                   </span>
                 )}
@@ -69,19 +69,19 @@ export function HeroFeatureMarquee() {
       </div>
 
       {/* Right-edge soft fade + circular Pause / Play toggle */}
-      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#fafaf7] via-[#fafaf7]/95 to-transparent pl-10 pr-4 sm:pr-6">
+      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-[#fafaf7] via-[#fafaf7]/95 to-transparent pl-12 pr-4 sm:pr-6">
         <button
           type="button"
           onClick={() => setPaused((p) => !p)}
           aria-pressed={paused}
           aria-label={paused ? 'Play feature carousel' : 'Pause feature carousel'}
           title={paused ? 'Resume' : 'Pause'}
-          className="pointer-events-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[#dce6e1] bg-white text-[var(--brand)] shadow-xs transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
+          className="pointer-events-auto grid h-11 w-11 cursor-pointer place-items-center rounded-full border border-[#dce6e1] bg-white text-[var(--brand)] shadow-xs transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
         >
           {paused ? (
-            <Play className="h-3.5 w-3.5 translate-x-[0.5px]" strokeWidth={2.2} />
+            <Play className="h-4 w-4 translate-x-[0.5px]" strokeWidth={2.2} />
           ) : (
-            <Pause className="h-3.5 w-3.5" strokeWidth={2.2} />
+            <Pause className="h-4 w-4" strokeWidth={2.2} />
           )}
         </button>
       </div>
