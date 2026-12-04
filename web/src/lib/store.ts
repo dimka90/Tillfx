@@ -224,6 +224,8 @@ export function mergeCanonicalProofs(recorded: ProofRecord[]): ProofRecord[] {
 export function getStorePath(override?: string): string {
   if (override) return override;
   if (process.env.TILLFX_DATA_FILE) return resolve(process.env.TILLFX_DATA_FILE);
+  const dataDir = process.env.TILLFX_DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (dataDir) return resolve(dataDir, 'tillfx-store.json');
   return resolve(process.cwd(), '.data/tillfx-store.json');
 }
 

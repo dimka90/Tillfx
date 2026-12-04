@@ -10,6 +10,8 @@ function keyStorePath(): string {
   if (process.env.TILLFX_SESSION_KEYS_FILE) {
     return resolve(process.env.TILLFX_SESSION_KEYS_FILE);
   }
+  const dataDir = process.env.TILLFX_DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (dataDir) return resolve(dataDir, 'session-keys.json');
   return resolve(process.cwd(), '.data/session-keys.json');
 }
 

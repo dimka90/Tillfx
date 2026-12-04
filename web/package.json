@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "NODE_OPTIONS=--dns-result-order=ipv4first next dev -p 3000",
     "build": "next build",
-    "start": "NODE_OPTIONS=--dns-result-order=ipv4first next start -p ${PORT:-3000}",
+    "start": "NODE_OPTIONS=--dns-result-order=ipv4first next start -H 0.0.0.0 -p ${PORT:-3000}",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

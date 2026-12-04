@@ -59,7 +59,7 @@ function fmtCngn(minor: string | null) {
 export function BillPortalClient({ token }: { token: string }) {
   const [data, setData] = useState<PortalData | null>(null);
   const [rawText, setRawText] = useState('');
-  const [executeNow, setExecuteNow] = useState(false);
+  const [executeNow, setExecuteNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -115,7 +115,7 @@ export function BillPortalClient({ token }: { token: string }) {
       } else {
         setMessage({
           type: 'ok',
-          text: `Passed all 5 safety layers (${json.parserUsed})! Ready to execute Textile FX USD₮ → cNGN payout below.`,
+          text: `Passed all 5 safety layers (${json.parserUsed})! Ready to execute Textile FX USDT → cNGN payout below.`,
         });
       }
       setRawText('');
@@ -272,7 +272,7 @@ export function BillPortalClient({ token }: { token: string }) {
                 className="accent-[var(--brand)]"
               />
               <span>
-                Auto-execute live Textile FX USD₮ → cNGN payout immediately if all 5 layers pass
+                Auto-pay immediately on Celo Mainnet (USDT → cNGN) if within owner cap &amp; all 5 layers pass
               </span>
             </label>
 
@@ -339,7 +339,7 @@ export function BillPortalClient({ token }: { token: string }) {
                     className="cursor-pointer rounded-full bg-[var(--forest)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand)] disabled:opacity-50"
                   >
                     {approvingId === bill.id
-                      ? 'Swapping USD₮ → cNGN on Textile FX…'
+                      ? 'Settling cNGN payout on Celo…'
                       : bill.verdict === 'needs_owner_approval'
                         ? 'Owner Approve & Pay in cNGN'
                         : 'Execute Live Textile FX Payout'}

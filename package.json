@@ -6,9 +6,11 @@
   "engines": {
     "node": ">=22.0.0"
   },
+  "packageManager": "pnpm@10.33.2",
   "scripts": {
     "dev": "pnpm --filter tillfx-web dev",
     "build": "pnpm --filter tillfx-web build",
+    "start": "pnpm --filter tillfx-web start",
     "typecheck": "pnpm --filter tillfx-web typecheck",
     "test": "pnpm --filter tillfx-web test",
     "test:contracts": "cd contracts && forge test -vv",
