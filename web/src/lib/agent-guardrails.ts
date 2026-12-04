@@ -36,12 +36,12 @@ export function getRequiredScopeForTool(toolName: string): RequiredScopeKey | nu
 
 export function getScopeDisabledMessage(scope: RequiredScopeKey): string {
   if (scope === 'treasury') {
-    return 'Celo Treasury visibility is currently paused. Tap **Celo Treasury** under "What the AI can see" below to turn it back on.';
+    return 'Treasury visibility is currently paused. Tap **Treasury** under AI access below to turn it back on.';
   }
   if (scope === 'fx') {
-    return 'Textile FX access is currently paused. Tap **Textile FX** under "What the AI can see" below to quote or convert USDT and cNGN.';
+    return 'Textile FX access is currently paused. Tap **Textile FX** under AI access below to quote or convert USDT and cNGN.';
   }
-  return 'Bank & Payouts access is currently paused. Tap **Bank & Pay** under "What the AI can see" below to run Naira deposits, withdrawals, payment links, or supplier payouts.';
+  return 'Bank & Pay access is currently paused. Tap **Bank & Pay** under AI access below to run Naira deposits, withdrawals, payment links, or supplier payouts.';
 }
 
 export function detectPausedScopeForMessage(
