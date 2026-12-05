@@ -91,6 +91,24 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
+const FRIENDLY_LAYER_NAMES: Record<number, string> = {
+  1: 'Verified payer identity',
+  2: 'Invoice details extracted',
+  3: 'Scam & prompt-injection check',
+  4: 'Locked payout wallet verified',
+  5: 'Spend limit & settlement policy',
+};
+
+function cleanStepDetail(detail: string): string {
+  return detail
+    .replaceAll('USD₮', 'USDT')
+    .replace(/Parsed via (?:openserv_llm|regex_fallback):\s*/gi, '')
+    .replace(/0x[a-fA-F0-9]{40}/g, (match) => shortAddr(match))
+    .replace(/"([^"]+)"/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function formatBillDate(iso: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
@@ -170,12 +188,6 @@ export function BillPortalClient({ token }: { token: string }) {
       return;
     }
     setData(json);
-    if (Array.isArray(json.bills) && json.bills.length > 0) {
-      const newestId = json.bills[0].id as string;
-      setExpandedBills((prev) =>
-        Object.keys(prev).length === 0 ? { [newestId]: true } : prev,
-      );
-    }
   }, [token]);
 
   useEffect(() => {
@@ -609,7 +621,7 @@ export function BillPortalClient({ token }: { token: string }) {
           <h2 className="text-[16px] font-semibold text-[var(--ink)]">
             Recent invoices ({data.bills.length})
           </h2>
-          <span className="text-xs text-[#737e7a]">5-layer AI &amp; on-chain guard</span>
+          <span className="text-xs text-[#737e7a]">Protected payments</span>
         </div>
 
         {data.bills.length === 0 ? (
@@ -703,9 +715,7 @@ export function BillPortalClient({ token }: { token: string }) {
                           onClick={() => toggleBillTrace(bill.id)}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#e3e7e5] bg-white px-3 py-2 text-xs font-medium text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
                         >
-                          <span>
-                            {passedCount}/{bill.steps.length} checks
-                          </span>
+                          <span>{expanded ? 'Hide details' : 'Details'}</span>
                           <ChevronDown
                             className={`h-3.5 w-3.5 transition-transform ${
                               expanded ? 'rotate-180' : ''
@@ -717,48 +727,42 @@ export function BillPortalClient({ token }: { token: string }) {
 
                     {expanded && (
                       <div className="border-t border-[#eff2f0] bg-[#f8faf9] px-4 py-4 sm:px-5">
-                        <ol className="space-y-2.5 text-xs">
+                        <div className="mb-3 flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[#737e7a]">
+                          <span>Verification log</span>
+                          <span className={blocked ? 'text-[var(--danger)]' : 'text-[var(--brand)]'}>
+                            {passedCount}/{bill.steps.length} checks passed
+                          </span>
+                        </div>
+                        <ol className="space-y-2 text-xs">
                           {bill.steps.map((step) => (
                             <li key={step.layer} className="flex items-start gap-2.5">
                               {step.passed ? (
-                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
                               ) : (
-                                <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
+                                <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
                               )}
                               <div className="min-w-0">
                                 <span className="font-semibold text-[var(--ink)]">
-                                  Layer {step.layer}: {step.name}
+                                  {FRIENDLY_LAYER_NAMES[step.layer] ?? step.name}
                                 </span>
                                 <p className="mt-0.5 leading-relaxed text-[#626d69]">
-                                  {step.detail}
+                                  {cleanStepDetail(step.detail)}
                                 </p>
                               </div>
                             </li>
                           ))}
                         </ol>
 
-                        {(bill.fxTxHash || bill.payoutTxHash) && (
-                          <div className="mt-3.5 flex flex-wrap gap-4 border-t border-[#e8ecea] pt-3 font-mono text-xs">
-                            {bill.fxTxHash && (
-                              <a
-                                href={`https://celoscan.io/tx/${bill.fxTxHash}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
-                              >
-                                Textile FX swap <ExternalLink className="h-3 w-3" />
-                              </a>
-                            )}
-                            {bill.payoutTxHash && (
-                              <a
-                                href={`https://celoscan.io/tx/${bill.payoutTxHash}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
-                              >
-                                cNGN payout receipt <ExternalLink className="h-3 w-3" />
-                              </a>
-                            )}
+                        {bill.fxTxHash && (
+                          <div className="mt-3 flex flex-wrap gap-4 border-t border-[#e8ecea] pt-3 font-mono text-xs">
+                            <a
+                              href={`https://celoscan.io/tx/${bill.fxTxHash}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-[var(--brand)] hover:underline"
+                            >
+                              Textile FX swap <ExternalLink className="h-3 w-3" />
+                            </a>
                           </div>
                         )}
                       </div>
@@ -994,7 +998,7 @@ export function BillPortalClient({ token }: { token: string }) {
                     </div>
                   </div>
 
-                  {/* Compact 5-layer results */}
+                  {/* Compact verification results */}
                   <ol className="mt-3.5 max-h-44 space-y-2 overflow-y-auto pr-1 text-xs">
                     {b.steps.map((step) => (
                       <li key={step.layer} className="flex items-start gap-2">
@@ -1005,11 +1009,11 @@ export function BillPortalClient({ token }: { token: string }) {
                         )}
                         <div className="min-w-0">
                           <span className="font-semibold text-[var(--ink)]">
-                            Layer {step.layer}: {step.name}
+                            {FRIENDLY_LAYER_NAMES[step.layer] ?? step.name}
                           </span>
                           {!step.passed && (
                             <p className="mt-0.5 text-[11.5px] text-[var(--danger)]">
-                              {step.detail}
+                              {cleanStepDetail(step.detail)}
                             </p>
                           )}
                         </div>
