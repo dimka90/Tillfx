@@ -1021,15 +1021,15 @@ export function CheckoutClient({
                   <strong className="text-[var(--ink)]">cNGN</strong>.
                 </p>
 
-                <div className="rounded-2xl bg-[#f7f9f8] p-3.5 font-mono">
+                <div className="rounded-2xl border border-[#e7ebea] bg-[#f7f9f8] p-4 font-mono">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wide text-[#737e7a]">
-                      Agent Payment Endpoint
+                    <span className="font-sans text-[11px] font-semibold text-[#6d7774]">
+                      Agent payment endpoint
                     </span>
                     <button
                       type="button"
                       onClick={() => copyText('x402url', x402Url)}
-                      className="inline-flex cursor-pointer items-center gap-1 font-sans text-[11px] font-semibold text-[var(--ink)] hover:text-[var(--brand)]"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-sans text-[11px] font-semibold text-[var(--ink)] ring-1 ring-[#e2e7e4] transition-colors hover:ring-[var(--ink)]"
                     >
                       {copiedKey === 'x402url' ? (
                         <>
@@ -1042,18 +1042,20 @@ export function CheckoutClient({
                       )}
                     </button>
                   </div>
-                  <p className="mt-1.5 break-all text-[11.5px] text-[var(--ink)]">{x402Url}</p>
+                  <p className="mt-2 select-all break-all text-[11.5px] leading-relaxed text-[var(--ink)]">
+                    {x402Url}
+                  </p>
                 </div>
 
-                <div className="rounded-2xl border border-[#232c28] bg-[#0e1311] p-3.5 font-mono text-[11px] text-white">
+                <div className="rounded-2xl border border-[#232c28] bg-[#0e1311] p-4 font-mono text-[11.5px] text-white">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] uppercase tracking-wide text-white/60">
-                      Run AI Buyer Agent (from TillFX folder)
+                    <span className="font-sans text-[11px] font-medium text-white/65">
+                      Run AI buyer agent
                     </span>
                     <button
                       type="button"
                       onClick={() => copyText('x402cmd', `pnpm x402:buy ${x402Url}`)}
-                      className="inline-flex cursor-pointer items-center gap-1 font-sans text-[11px] font-semibold text-white/85 hover:text-white"
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-sans text-[11px] font-semibold text-white/90 transition-colors hover:bg-white/15"
                     >
                       {copiedKey === 'x402cmd' ? (
                         <>
@@ -1066,9 +1068,10 @@ export function CheckoutClient({
                       )}
                     </button>
                   </div>
-                  <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap text-[#86efac]">
-                    {`pnpm x402:buy ${x402Url}`}
-                  </pre>
+                  <p className="mt-2 select-all break-all leading-relaxed text-[#86efac]">
+                    <span className="select-none text-white/40">$ </span>
+                    pnpm x402:buy {x402Url}
+                  </p>
                 </div>
 
                 <button
