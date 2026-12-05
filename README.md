@@ -76,6 +76,9 @@ Approved supplier bills convert exact **`USDT → cNGN`** on **Textile FX** (`ap
 | **External Supplier Locked (`Lucky` `0x06Ef…a878`, ₦500 cap)** | `celo_5fd48c169d70` verified ✓ | [`0x10d2d519a895…455d2a7`](https://celoscan.io/tx/0x10d2d519a895a9d07cc0b5f78d010d0552db5ff92e2ca2bf8fee0b48c455d2a7) |
 | **Shop Anchored (`Monaco`) on `TillFXRegistry`** | `celo_5fd48c169d70` verified ✓ | [`0xdeccabd22453…29a514f`](https://celoscan.io/tx/0xdeccabd22453cc11aea27d5c973f4130efe6ed63744d81e0f03fa842529a514f) |
 | **Live Switch Naira Bank On-Ramp (`₦2,000 → +$1.37 USDT`)** | Settled on Block `84569161` ✓ | [`0x8ba4084fac75…226011dd`](https://celoscan.io/tx/0x8ba4084fac7553861e9456ce49a14b2ec08ab12ba1e10ec9905f674c226011dd) |
+| **Altana EIP-7702 Smart Account Delegation (`0xc2eC…4C1d`)** | Delegated to `0xc0f1…6fa3` (Block `84570655`) ✓ | [`0x434be70cbc42…5fd9aa1245`](https://celoscan.io/tx/0x434be70cbc42666b96cc955a998807d9b62312eaf36ea071085c3c5fd9aa1245) |
+| **Altana Scoped Session Key Grant (`$25/wk` · `₦35k/wk` · `7d` · Allowlist)** | `keyId 0x7222…34a7` · `appCode celo_5fd48c169d70` ✓ | [`0x1f474c8c5f3d…f50d6973`](https://celoscan.io/tx/0x1f474c8c5f3dced6d320bef6a7feb64f72cf9ffe96435b6d3d32d425f50d6973) |
+| **Altana 1-Tx Session Key Revoke (Kill Switch)** | `ses_fa71ea90b772` revoked on Celo Mainnet ✓ | [`0x1bedefb7e93a…78571b9`](https://celoscan.io/tx/0x1bedefb7e93a842f262e520e84842b38a7df26b1fa02fe90cb6a47a1978571b9) |
 | **Celo Hosted `x402` Gasless AI Buyer Settlement** | Block `84312695` (`0 CELO` buyer gas) ✓ | [`0x1240e30a86a3…afa97f196`](https://celoscan.io/tx/0x1240e30a86a371cced51747d85b93f846fdcc87e95991a7d3778107afa97f196) |
 | **5-Layer Prompt-Injection Scam Defense** | Blocked live (`bill_988d5d2123ff`) ✓ | Rejected `0x9999…dead` via OpenServ `gpt-5.4-mini` + `TillFXRegistry` |
 

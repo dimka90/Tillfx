@@ -16,6 +16,7 @@ import {
   ExternalLink,
   KeyRound,
   Landmark,
+  Loader2,
   Lock,
   PauseCircle,
   PlayCircle,
@@ -76,7 +77,21 @@ interface AltanaSession {
   grantTxHash: string | null;
   revokeTxHash: string | null;
   createdAt: string;
+  revokedAt?: string | null;
 }
+
+type GuardrailModalState =
+  | null
+  | { phase: 'running'; action: 'grant' | 'revoke'; detail: string }
+  | {
+      phase: 'done';
+      action: 'grant' | 'revoke';
+      title: string;
+      subtitle: string;
+      txHash: string | null;
+      summaryRows: Array<{ label: string; value: string }>;
+    }
+  | { phase: 'error'; action: 'grant' | 'revoke'; text: string };
 
 interface AltanaState {
   walletConfigured: boolean;
@@ -184,6 +199,10 @@ function cleanActivityLabel(label: string): string {
 
   const swapMatch = cleaned.match(/^Textile\s+FX\s+swap\s+(.+)$/i);
   if (swapMatch) return `Converted ${swapMatch[1].trim()}`;
+
+  if (/^Revoked\s+Altana\s+session\s+key\s+ses_/i.test(cleaned)) {
+    return 'Revoked Altana session key (1-tx kill switch)';
+  }
 
   return cleaned;
 }
@@ -343,8 +362,28 @@ export function DashboardClient({
   });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+    txHash?: string | null;
+  } | null>(null);
+  const [guardrailModal, setGuardrailModal] = useState<GuardrailModalState>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!notice || notice.type !== 'ok') return;
+    const id = window.setTimeout(() => setNotice(null), 6500);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!guardrailModal || guardrailModal.phase === 'running') return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setGuardrailModal(null);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [guardrailModal]);
 
   // Forms
   const [showNewShopForm, setShowNewShopForm] = useState(false);
@@ -451,7 +490,8 @@ export function DashboardClient({
       setShowNewShopForm(false);
       setNotice({
         type: 'ok',
-        text: `Registered "${data.shop.name}" on Celo Mainnet.`,
+        text: `Shop registered: ${data.shop.name} on Celo Mainnet.`,
+        txHash: data.shop?.registryTxHash ?? null,
       });
       await loadAll();
     } catch (err) {
@@ -474,7 +514,7 @@ export function DashboardClient({
       if (!res.ok) throw new Error(data.error ?? 'Update failed');
       setNotice({
         type: 'ok',
-        text: data.shop.paused ? `Paused "${shop.name}".` : `Resumed "${shop.name}".`,
+        text: data.shop.paused ? `Paused ${shop.name}.` : `Resumed ${shop.name}.`,
       });
       await loadAll();
     } catch (err) {
@@ -505,7 +545,8 @@ export function DashboardClient({
       setSupWallet('');
       setNotice({
         type: 'ok',
-        text: `Locked "${data.supplier.name}" on TillFXRegistry. Private bill link ready.`,
+        text: `Verified supplier locked: ${data.supplier.name}. Bill Portal ready.`,
+        txHash: data.supplier?.registryTxHash ?? null,
       });
       await loadAll();
     } catch (err) {
@@ -529,7 +570,7 @@ export function DashboardClient({
       if (!res.ok) throw new Error(data.error ?? 'Supplier update failed');
       setNotice({
         type: 'ok',
-        text: data.supplier.active ? `Re-activated "${sup.name}".` : `Revoked "${sup.name}".`,
+        text: data.supplier.active ? `Re-activated ${sup.name}.` : `Revoked ${sup.name}.`,
       });
       await loadAll();
     } catch (err) {
@@ -544,6 +585,11 @@ export function DashboardClient({
     if (!activeShop) return;
     setBusy('grant-session');
     setNotice(null);
+    setGuardrailModal({
+      phase: 'running',
+      action: 'grant',
+      detail: `Signing Altana EIP-7702 spending policy ($${weeklyUsdtCap}/wk USDT · ₦${Number(weeklyCngnCap).toLocaleString('en-NG')}/wk cNGN) on Celo Mainnet…`,
+    });
     try {
       const res = await fetch('/api/altana/session', {
         method: 'POST',
@@ -557,13 +603,37 @@ export function DashboardClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Session grant failed');
+      const grantTx = data.session?.grantTxHash ?? null;
+      const expiryDate = data.session?.expiry
+        ? new Date(data.session.expiry * 1000).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })
+        : `${durationDays} days`;
+      setGuardrailModal({
+        phase: 'done',
+        action: 'grant',
+        title: 'Spending session key granted',
+        subtitle: 'Active on Celo Mainnet via Altana EIP-7702',
+        txHash: grantTx,
+        summaryRows: [
+          { label: 'Weekly USDT cap', value: `$${Number(weeklyUsdtCap).toLocaleString('en-US')}` },
+          { label: 'Weekly cNGN cap', value: `₦${Number(weeklyCngnCap).toLocaleString('en-NG')}` },
+          { label: 'Expires', value: expiryDate },
+          { label: 'Direct USDT.transfer()', value: 'Hard-blocked on-chain' },
+        ],
+      });
       setNotice({
         type: 'ok',
-        text: `Granted Altana session key (${data.session.id}).`,
+        text: `Granted Altana spending session key ($${weeklyUsdtCap}/wk cap).`,
+        txHash: grantTx,
       });
       await loadAll();
     } catch (err) {
-      setNotice({ type: 'err', text: err instanceof Error ? err.message : 'Grant failed' });
+      const errText = err instanceof Error ? err.message : 'Grant failed';
+      setGuardrailModal({ phase: 'error', action: 'grant', text: errText });
+      setNotice({ type: 'err', text: errText });
     } finally {
       setBusy(null);
     }
@@ -572,6 +642,11 @@ export function DashboardClient({
   async function handleRevokeSession(sessionId: string) {
     setBusy(`revoke-${sessionId}`);
     setNotice(null);
+    setGuardrailModal({
+      phase: 'running',
+      action: 'revoke',
+      detail: 'Submitting 1-transaction kill switch to Altana EIP-7702 smart account on Celo Mainnet…',
+    });
     try {
       const res = await fetch('/api/altana/session/revoke', {
         method: 'POST',
@@ -580,13 +655,29 @@ export function DashboardClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Revoke failed');
+      const revokeTx = data.revokeTxHash ?? data.session?.revokeTxHash ?? null;
+      setGuardrailModal({
+        phase: 'done',
+        action: 'revoke',
+        title: 'Session key revoked on Celo',
+        subtitle: 'Spending access terminated in 1 transaction',
+        txHash: revokeTx,
+        summaryRows: [
+          { label: 'Session ID', value: `#${sessionId.replace(/^ses_/, '').slice(0, 8)}` },
+          { label: 'Status', value: 'Permanently revoked' },
+          { label: 'Local signer key', value: 'Deleted from server' },
+        ],
+      });
       setNotice({
         type: 'ok',
-        text: `Revoked session ${sessionId} on Celo Mainnet.`,
+        text: 'Session key revoked in 1 transaction on Celo Mainnet.',
+        txHash: revokeTx,
       });
       await loadAll();
     } catch (err) {
-      setNotice({ type: 'err', text: err instanceof Error ? err.message : 'Revoke failed' });
+      const errText = err instanceof Error ? err.message : 'Revoke failed';
+      setGuardrailModal({ phase: 'error', action: 'revoke', text: errText });
+      setNotice({ type: 'err', text: errText });
     } finally {
       setBusy(null);
     }
@@ -599,31 +690,44 @@ export function DashboardClient({
       fallbackWallet={altana?.walletAddress ?? null}
       onSelectDashboardTab={(next) => selectTab(next)}
     >
-          {/* Clean Dismissible Toast Notice */}
+          {/* Floating Viewport Toast Notice (always visible, never shifts layout) */}
           {notice && (
             <div
-              className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium ${
+              role="status"
+              className={`fixed bottom-5 right-5 z-40 flex max-w-md items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-[0_14px_38px_rgba(17,21,20,0.16)] backdrop-blur-md ${
                 notice.type === 'ok'
-                  ? 'border-[#cde6db] bg-[#eef8f3] text-[var(--brand-hover)]'
+                  ? 'border-[#cde6db] bg-white/95 text-[var(--ink)]'
                   : 'border-[#f5d0cf] bg-[var(--danger-soft)] text-[var(--danger)]'
               }`}
             >
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-2.5">
                 {notice.type === 'ok' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                 ) : (
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                 )}
-                {notice.text}
+                <span className="leading-snug">{notice.text}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => setNotice(null)}
-                aria-label="Dismiss"
-                className="cursor-pointer opacity-70 hover:opacity-100"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                {notice.txHash && (
+                  <a
+                    href={`https://celoscan.io/tx/${notice.txHash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#eef8f3] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--brand)] hover:bg-[#dff2e8]"
+                  >
+                    Receipt <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  aria-label="Dismiss"
+                  className="cursor-pointer opacity-60 hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -1093,7 +1197,7 @@ export function DashboardClient({
                             min="1"
                             value={weeklyUsdtCap}
                             onChange={(e) => setWeeklyUsdtCap(e.target.value)}
-                            className="tnum w-full bg-transparent py-2.5 pl-1.5 font-mono text-sm text-[var(--ink)] outline-none"
+                            className="tnum w-full bg-transparent py-2.5 pl-1.5 font-mono text-sm text-[var(--ink)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           />
                         </div>
                       </div>
@@ -1111,7 +1215,7 @@ export function DashboardClient({
                             min="500"
                             value={weeklyCngnCap}
                             onChange={(e) => setWeeklyCngnCap(e.target.value)}
-                            className="tnum w-full bg-transparent py-2.5 pl-1.5 font-mono text-sm text-[var(--ink)] outline-none"
+                            className="tnum w-full bg-transparent py-2.5 pl-1.5 font-mono text-sm text-[var(--ink)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           />
                         </div>
                       </div>
@@ -1128,14 +1232,14 @@ export function DashboardClient({
                             max="30"
                             value={durationDays}
                             onChange={(e) => setDurationDays(e.target.value)}
-                            className="tnum w-full bg-transparent py-2.5 font-mono text-sm text-[var(--ink)] outline-none"
+                            className="tnum w-full bg-transparent py-2.5 font-mono text-sm text-[var(--ink)] outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                           />
                           <span className="text-xs text-[#737e7a]">days</span>
                         </div>
                       </div>
                     </div>
 
-                    {activeSessions.length === 0 &&
+                    {(altana?.sessions?.length ?? 0) === 0 &&
                       altana?.balances &&
                       Number(altana.balances.celo) < 20.5 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e7ebea] bg-[#f7f9f8] px-4 py-3 text-xs text-[#525c59]">
@@ -1187,72 +1291,157 @@ export function DashboardClient({
                 )}
               </section>
 
-              {/* Card 2: Active Session Keys */}
+              {/* Card 2: Session Keys */}
               <section className="rounded-[22px] border border-[#eaeceb] bg-white p-6 shadow-[0_2px_16px_rgba(17,21,20,0.035)]">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">
-                    Session keys ({activeSessions.length})
-                  </h2>
-                  <span className="text-xs text-[#737e7a]">1-tx instant revoke</span>
+                  <div>
+                    <h2 className="text-[15.5px] font-semibold text-[var(--ink)]">
+                      Session keys ({activeSessions.length})
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#737e7a]">
+                      Scoped Altana EIP-7702 keys with 1-transaction instant revoke
+                    </p>
+                  </div>
+                  {altana?.explorerUrl && (
+                    <a
+                      href={altana.explorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#e3e7e5] bg-[#f8faf9] px-3 py-1 font-mono text-[11px] font-medium text-[#525c59] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                    >
+                      Altana Explorer <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
                 </div>
 
                 {activeSessions.length === 0 ? (
                   <div className="mt-4 rounded-2xl bg-[#f8f9f8] px-5 py-7 text-center">
-                    <p className="text-[13.5px] font-medium text-[var(--ink)]">No active session keys</p>
+                    <p className="text-[13.5px] font-medium text-[var(--ink)]">No session keys yet</p>
                     <p className="mt-1 text-xs text-[#737e7a]">
                       Grant a scoped key above to let your AI agent pay verified supplier bills within weekly caps.
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-4 space-y-2.5">
-                    {activeSessions.map((ses) => (
-                      <div
-                        key={ses.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#eff2f0] bg-[#fafbfa] p-4 text-xs"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-[var(--ink)]">{ses.id}</span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                ses.status === 'active'
-                                  ? 'bg-[#e7f5ee] text-[var(--brand)]'
-                                  : 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                              }`}
-                            >
-                              {ses.status}
-                            </span>
+                  <div className="mt-4 space-y-3">
+                    {activeSessions.map((ses) => {
+                      const isActive = ses.status === 'active';
+                      const shortId = ses.id.replace(/^ses_/, '').slice(0, 8);
+                      const expiryStr = new Date(ses.expiry * 1000).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      });
+
+                      return (
+                        <div
+                          key={ses.id}
+                          className={`rounded-2xl border p-4 transition-colors ${
+                            isActive
+                              ? 'border-[#cde6db] bg-[#fafdfb]'
+                              : 'border-[#eaeceb] bg-[#fafbfa]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                                  isActive
+                                    ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                                    : 'bg-[#f1f3f2] text-[#737e7a]'
+                                }`}
+                              >
+                                <KeyRound className="h-4 w-4" />
+                              </span>
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[13.5px] font-semibold text-[var(--ink)]">
+                                    Spending session key
+                                  </span>
+                                  <span className="rounded-md bg-[#eef1ef] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[#626d69]">
+                                    #{shortId}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                                      isActive
+                                        ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                                        : 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                                    }`}
+                                  >
+                                    {isActive ? 'Active' : 'Revoked'}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 text-[11.5px] text-[#737e7a]">
+                                  Granted {formatActivityTime(ses.createdAt)}
+                                  {ses.revokedAt ? ` · Revoked ${formatActivityTime(ses.revokedAt)}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            {isActive && (
+                              <button
+                                type="button"
+                                disabled={busy === `revoke-${ses.id}`}
+                                onClick={() => void handleRevokeSession(ses.id)}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[#fbdcdc] disabled:opacity-60"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {busy === `revoke-${ses.id}` ? 'Revoking…' : 'Revoke key'}
+                              </button>
+                            )}
                           </div>
-                          <p className="tnum mt-1 font-mono text-[#6d7774]">
-                            {fmtMinor(ses.weeklyUsdtCapMinor, 'USDT')}/wk ·{' '}
-                            {fmtMinor(ses.weeklyCngnCapMinor, 'cNGN')}/wk · Exp{' '}
-                            {new Date(ses.expiry * 1000).toLocaleDateString()}
-                          </p>
-                          {ses.grantTxHash && (
-                            <a
-                              href={`https://celoscan.io/tx/${ses.grantTxHash}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="mt-1 inline-flex items-center gap-1 font-mono text-[var(--brand)] hover:underline"
-                            >
-                              {shortAddr(ses.grantTxHash)} <ExternalLink className="h-3 w-3" />
-                            </a>
+
+                          {/* Clean 3-column limits strip */}
+                          <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-xl bg-white/80 p-3 ring-1 ring-[#eef1ef]">
+                            <div>
+                              <p className="text-[11px] text-[#737e7a]">USDT cap</p>
+                              <p className="tnum mt-0.5 font-mono text-[12.5px] font-semibold text-[var(--ink)]">
+                                ${Number(BigInt(ses.weeklyUsdtCapMinor)) / 1e6}/wk
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-[#737e7a]">cNGN cap</p>
+                              <p className="tnum mt-0.5 font-mono text-[12.5px] font-semibold text-[var(--ink)]">
+                                ₦{(Number(BigInt(ses.weeklyCngnCapMinor)) / 1e6).toLocaleString('en-NG')}/wk
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[11px] text-[#737e7a]">Expires</p>
+                              <p className="tnum mt-0.5 font-mono text-[12.5px] font-semibold text-[var(--ink)]">
+                                {expiryStr}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Both On-Chain Grant & Revoke Proof Links */}
+                          {(ses.grantTxHash || ses.revokeTxHash) && (
+                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                              {ses.grantTxHash && (
+                                <a
+                                  href={`https://celoscan.io/tx/${ses.grantTxHash}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#cde6db] bg-[#eef8f3] px-2.5 py-1 font-mono text-[11.5px] font-semibold text-[var(--brand)] transition-colors hover:bg-[#dff2e8]"
+                                >
+                                  Grant tx · {shortAddr(ses.grantTxHash)}{' '}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                              {ses.revokeTxHash && (
+                                <a
+                                  href={`https://celoscan.io/tx/${ses.revokeTxHash}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#f5d0cf] bg-[var(--danger-soft)] px-2.5 py-1 font-mono text-[11.5px] font-semibold text-[var(--danger)] transition-colors hover:bg-[#fbdcdc]"
+                                >
+                                  Revoke tx · {shortAddr(ses.revokeTxHash)}{' '}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
                           )}
                         </div>
-
-                        {ses.status === 'active' && (
-                          <button
-                            type="button"
-                            disabled={busy === `revoke-${ses.id}`}
-                            onClick={() => void handleRevokeSession(ses.id)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#f5d0cf] bg-[var(--danger-soft)] px-3 py-1.5 font-semibold text-[var(--danger)] hover:bg-red-100"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            {busy === `revoke-${ses.id}` ? 'Revoking…' : 'Revoke'}
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -1721,6 +1910,150 @@ export function DashboardClient({
                 </div>
               );
             })()}
+
+            {/* ALTANA GUARDRAILS LIVE PROGRESS & RECEIPT MODAL */}
+            {guardrailModal && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget && guardrailModal.phase !== 'running') {
+                    setGuardrailModal(null);
+                  }
+                }}
+              >
+                <div className="w-full max-w-[440px] overflow-hidden rounded-[24px] border border-[#eaeceb] bg-white p-6 shadow-[0_24px_60px_rgba(17,21,20,0.22)]">
+                  {guardrailModal.phase === 'running' && (
+                    <div className="py-2">
+                      <div className="flex items-center gap-3.5">
+                        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#e7f5ee] text-[var(--brand)]">
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        </span>
+                        <div>
+                          <h3 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                            {guardrailModal.action === 'grant'
+                              ? 'Granting Altana session key…'
+                              : 'Revoking session key on Celo…'}
+                          </h3>
+                          <p className="mt-0.5 text-xs leading-relaxed text-[#6d7774]">
+                            {guardrailModal.detail}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-5 rounded-2xl bg-[#f7f9f8] px-4 py-3 text-xs text-[#525c59]">
+                        Confirming transaction through Altana EIP-7702 relay on Celo Mainnet. This takes ~5–10 seconds.
+                      </div>
+                    </div>
+                  )}
+
+                  {guardrailModal.phase === 'error' && (
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">
+                            <AlertTriangle className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <h3 className="font-display text-[17px] font-bold text-[var(--ink)]">
+                              {guardrailModal.action === 'grant'
+                                ? 'Could not grant session key'
+                                : 'Could not revoke session key'}
+                            </h3>
+                            <p className="text-xs text-[#6d7774]">Please review the message below</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setGuardrailModal(null)}
+                          aria-label="Close"
+                          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[#737e7a] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <p className="mt-4 rounded-2xl bg-[var(--danger-soft)] p-3.5 text-xs leading-relaxed text-[var(--danger)]">
+                        {guardrailModal.text}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setGuardrailModal(null)}
+                        className="mt-5 w-full cursor-pointer rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white hover:bg-[#232a27]"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  )}
+
+                  {guardrailModal.phase === 'done' && (
+                    <div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                              guardrailModal.action === 'grant'
+                                ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                                : 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                            }`}
+                          >
+                            {guardrailModal.action === 'grant' ? (
+                              <Check className="h-5 w-5" strokeWidth={2.6} />
+                            ) : (
+                              <ShieldCheck className="h-5 w-5" />
+                            )}
+                          </span>
+                          <div>
+                            <h3 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                              {guardrailModal.title}
+                            </h3>
+                            <p className="text-xs text-[#6d7774]">{guardrailModal.subtitle}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setGuardrailModal(null)}
+                          aria-label="Close"
+                          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[#737e7a] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="mt-4 divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-4 text-xs">
+                        {guardrailModal.summaryRows.map((row) => (
+                          <div key={row.label} className="flex items-center justify-between py-2.5">
+                            <span className="text-[#6d7774]">{row.label}</span>
+                            <span className="font-mono font-semibold text-[var(--ink)]">
+                              {row.value}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-5 flex flex-wrap items-center gap-2">
+                        {guardrailModal.txHash && (
+                          <a
+                            href={`https://celoscan.io/tx/${guardrailModal.txHash}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
+                          >
+                            View on Celoscan <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setGuardrailModal(null)}
+                          className="cursor-pointer rounded-xl border border-[#e2e7e4] bg-white px-4 py-2.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
     </WorkspaceShell>
   );
 }

@@ -157,6 +157,24 @@ const EMPTY_DB: TillFXDatabase = {
  */
 export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
+    id: 'prf_altana_revoke_fa71',
+    kind: 'altana_revoke',
+    label: 'Revoked Altana session key (1-tx kill switch)',
+    txHash: '0x1bedefb7e93a842f262e520e84842b38a7df26b1fa02fe90cb6a47a1978571b9',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    createdAt: '2026-12-05T11:52:48.742Z',
+  },
+  {
+    id: 'prf_altana_grant_fa71',
+    kind: 'altana_grant',
+    label: 'Granted Altana session key ($25/wk cap, 7d expiry)',
+    txHash: '0x1f474c8c5f3dced6d320bef6a7feb64f72cf9ffe96435b6d3d32d425f50d6973',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    createdAt: '2026-12-05T11:52:10.067Z',
+  },
+  {
     id: 'prf_switch_deposit_2000',
     kind: 'switch_ramp',
     label: 'Naira bank deposit (₦2,000)',

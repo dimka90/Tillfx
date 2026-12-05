@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
     if (revokeTxHash) {
       recordProof({
         kind: 'altana_revoke',
-        label: `Revoked Altana session key ${existing.id} in 1 transaction`,
+        label: 'Revoked Altana session key (1-tx kill switch)',
         txHash: revokeTxHash,
         attributionTag: requireAttributionTag(),
         recipient: wallet.address,
