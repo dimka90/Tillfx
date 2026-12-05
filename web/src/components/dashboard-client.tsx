@@ -815,7 +815,7 @@ export function DashboardClient({
                       </p>
                     </div>
                     <div className="px-3">
-                      <p className="text-[11px] font-medium text-[#737e7a]">Gas (CELO)</p>
+                      <p className="text-[11px] font-medium text-[#737e7a]">Celo</p>
                       <p className="tnum mt-0.5 truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
                         {altana?.balances ? `${Number(altana.balances.celo).toFixed(2)} CELO` : '—'}
                       </p>
@@ -935,7 +935,9 @@ export function DashboardClient({
                   </div>
                   <p className="mt-4 text-[14px] font-semibold text-[var(--ink)]">My shop</p>
                   <p className="mt-0.5 text-[12px] text-[#737e7a]">
-                    {shops.length === 0 ? 'Set up your shop' : `${shops.length} shop · ${suppliers.length} suppliers`}
+                    {shops.length === 0
+                      ? 'Set up your shop'
+                      : `${shops.length} ${shops.length === 1 ? 'shop' : 'shops'} · ${suppliers.length} ${suppliers.length === 1 ? 'supplier' : 'suppliers'}`}
                   </p>
                 </button>
               </section>
