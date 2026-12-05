@@ -102,6 +102,20 @@ function formatBillDate(iso: string) {
   });
 }
 
+const INSPECTION_STAGE_LABELS = [
+  { layer: 1, title: 'Verifying ERC-8004 Agent #10199 identity' },
+  { layer: 2, title: 'Extracting invoice details (zero spend tools)' },
+  { layer: 3, title: 'Scanning for prompt injection & scam redirects' },
+  { layer: 4, title: 'Confirming locked wallet on TillFXRegistry' },
+  { layer: 5, title: 'Checking Altana cap & settling cNGN on Celo' },
+] as const;
+
+type BillModalState =
+  | null
+  | { phase: 'running'; mode: 'inspect' | 'approve'; activeStage: number }
+  | { phase: 'result'; bill: BillItem; settlementError?: string | null }
+  | { phase: 'error'; text: string };
+
 export function BillPortalClient({ token }: { token: string }) {
   const [data, setData] = useState<PortalData | null>(null);
   const [rawText, setRawText] = useState('');
@@ -111,6 +125,7 @@ export function BillPortalClient({ token }: { token: string }) {
   const [executeNow, setExecuteNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [modalState, setModalState] = useState<BillModalState>(null);
   const [message, setMessage] = useState<{
     type: 'ok' | 'err';
     text: string;
@@ -123,6 +138,29 @@ export function BillPortalClient({ token }: { token: string }) {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recentRef = useRef<HTMLElement | null>(null);
+
+  // Smooth step-by-step animation while live 5-layer inspection & Celo settlement runs
+  useEffect(() => {
+    if (!modalState || modalState.phase !== 'running') return;
+    const id = window.setInterval(() => {
+      setModalState((prev) => {
+        if (!prev || prev.phase !== 'running') return prev;
+        if (prev.activeStage >= INSPECTION_STAGE_LABELS.length - 1) return prev;
+        return { ...prev, activeStage: prev.activeStage + 1 };
+      });
+    }, 850);
+    return () => window.clearInterval(id);
+  }, [modalState?.phase]);
+
+  // Allow Escape key to close finished modal
+  useEffect(() => {
+    if (!modalState || modalState.phase === 'running') return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setModalState(null);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [modalState]);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/bills/${token}`);
@@ -208,6 +246,7 @@ export function BillPortalClient({ token }: { token: string }) {
     e.preventDefault();
     setBusy(true);
     setMessage(null);
+    setModalState({ phase: 'running', mode: 'inspect', activeStage: 0 });
     try {
       const res = await fetch(`/api/bills/${token}`, {
         method: 'POST',
@@ -249,12 +288,18 @@ export function BillPortalClient({ token }: { token: string }) {
           text: 'Passed all 5 safety checks! Ready to pay in cNGN below.',
         });
       }
+      setModalState({
+        phase: 'result',
+        bill: json.bill,
+        settlementError: json.settlementError ?? null,
+      });
       setRawText('');
       setUploadedFileName(null);
       await load();
-      scrollToRecentInvoices();
     } catch (err) {
-      setMessage({ type: 'err', text: err instanceof Error ? err.message : 'Submission failed' });
+      const errText = err instanceof Error ? err.message : 'Submission failed';
+      setMessage({ type: 'err', text: errText });
+      setModalState({ phase: 'error', text: errText });
     } finally {
       setBusy(false);
     }
@@ -263,6 +308,7 @@ export function BillPortalClient({ token }: { token: string }) {
   async function handleApproveAndPay(billId: string) {
     setApprovingId(billId);
     setMessage(null);
+    setModalState({ phase: 'running', mode: 'approve', activeStage: 4 });
     try {
       const res = await fetch(`/api/bills/${token}/approve`, {
         method: 'POST',
@@ -276,10 +322,12 @@ export function BillPortalClient({ token }: { token: string }) {
         text: `Paid ${fmtCngn(json.bill.cngnPaidMinor)} cNGN on Celo Mainnet.`,
         txHash: json.bill.payoutTxHash ?? null,
       });
+      setModalState({ phase: 'result', bill: json.bill, settlementError: null });
       await load();
-      scrollToRecentInvoices();
     } catch (err) {
-      setMessage({ type: 'err', text: err instanceof Error ? err.message : 'Payout failed' });
+      const errText = err instanceof Error ? err.message : 'Payout failed';
+      setMessage({ type: 'err', text: errText });
+      setModalState({ phase: 'error', text: errText });
     } finally {
       setApprovingId(null);
     }
@@ -752,6 +800,272 @@ export function BillPortalClient({ token }: { token: string }) {
           </>
         )}
       </section>
+
+      {/* LIVE 5-LAYER INSPECTION & PAYOUT RECEIPT MODAL */}
+      {modalState && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && modalState.phase !== 'running') {
+              setModalState(null);
+              scrollToRecentInvoices();
+            }
+          }}
+        >
+          <div className="w-full max-w-[480px] overflow-hidden rounded-[24px] border border-[#eaeceb] bg-white p-6 shadow-[0_24px_60px_rgba(17,21,20,0.22)]">
+            {modalState.phase === 'running' && (
+              <div>
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#e7f5ee] text-[var(--brand)]">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                      {modalState.mode === 'approve'
+                        ? 'Settling cNGN on Celo Mainnet…'
+                        : 'Running 5-layer invoice guard…'}
+                    </h3>
+                    <p className="text-xs text-[#6d7774]">
+                      {modalState.mode === 'approve'
+                        ? `Paying verified wallet ${shortAddr(data.supplier.payoutAddress)}`
+                        : executeNow
+                          ? 'Screening invoice & settling automatically if safe'
+                          : 'Screening invoice against scam & payee rules'}
+                    </p>
+                  </div>
+                </div>
+
+                <ol className="mt-5 space-y-2.5 border-t border-[#f0f2f1] pt-4 text-[13px]">
+                  {INSPECTION_STAGE_LABELS.map((stage, idx) => {
+                    const isDone = idx < modalState.activeStage;
+                    const isCurrent = idx === modalState.activeStage;
+                    return (
+                      <li
+                        key={stage.layer}
+                        className={`flex items-center gap-2.5 transition-opacity ${
+                          isDone || isCurrent ? 'opacity-100' : 'opacity-40'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                        ) : isCurrent ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--brand)]" />
+                        ) : (
+                          <span className="h-4 w-4 shrink-0 rounded-full border border-[#cfd6d3]" />
+                        )}
+                        <span
+                          className={
+                            isCurrent
+                              ? 'font-semibold text-[var(--ink)]'
+                              : isDone
+                                ? 'text-[#525c59]'
+                                : 'text-[#737e7a]'
+                          }
+                        >
+                          Layer {stage.layer}: {stage.title}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+
+            {modalState.phase === 'error' && (
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--danger-soft)] text-[var(--danger)]">
+                      <AlertOctagon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-[17px] font-bold text-[var(--ink)]">
+                        Could not complete invoice
+                      </h3>
+                      <p className="text-xs text-[#6d7774]">Zero funds moved</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalState(null)}
+                    aria-label="Close dialog"
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[#737e7a] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-4 rounded-2xl bg-[var(--danger-soft)] p-3.5 text-xs leading-relaxed text-[var(--danger)]">
+                  {modalState.text}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setModalState(null)}
+                  className="mt-5 w-full cursor-pointer rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white hover:bg-[#232a27]"
+                >
+                  Close
+                </button>
+              </div>
+            )}
+
+            {modalState.phase === 'result' && (() => {
+              const b = modalState.bill;
+              const isPaid = b.status === 'paid';
+              const isBlocked = b.verdict === 'blocked_scam';
+              const passedCount = b.steps.filter((s) => s.passed).length;
+
+              return (
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                          isBlocked
+                            ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                            : isPaid
+                              ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                              : 'bg-[#fef6e4] text-[#9a6700]'
+                        }`}
+                      >
+                        {isBlocked ? (
+                          <ShieldAlert className="h-5 w-5" />
+                        ) : isPaid ? (
+                          <Check className="h-5 w-5" strokeWidth={2.6} />
+                        ) : (
+                          <Clock className="h-5 w-5" />
+                        )}
+                      </span>
+                      <div>
+                        <h3 className="font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                          {isBlocked
+                            ? 'Scam blocked · Zero funds moved'
+                            : isPaid
+                              ? `Paid ${fmtCngn(b.cngnPaidMinor)} cNGN`
+                              : b.verdict === 'needs_owner_approval'
+                                ? 'Awaiting owner approval'
+                                : 'Passed all 5 checks'}
+                        </h3>
+                        <p className="text-xs text-[#6d7774]">
+                          {isPaid
+                            ? `Sent to ${data.supplier.name} (${shortAddr(b.lockedPayoutAddress)})`
+                            : isBlocked
+                              ? 'Stopped by TillFX 5-layer defense'
+                              : `${data.supplier.name} · ${fmtCngn(b.parsedAmountCngnMinor)} cNGN`}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalState(null);
+                        scrollToRecentInvoices();
+                      }}
+                      aria-label="Close dialog"
+                      className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[#737e7a] hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Summary Strip */}
+                  <div className="mt-4 divide-y divide-[#eef1ef] rounded-2xl bg-[#f7f9f8] px-4 text-xs">
+                    <div className="flex items-center justify-between py-2.5">
+                      <span className="text-[#6d7774]">Invoice</span>
+                      <span className="max-w-[65%] truncate font-medium text-[var(--ink)]">
+                        {b.parsedDescription ?? 'Supplier invoice'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <span className="text-[#6d7774]">Security checks</span>
+                      <span
+                        className={`font-semibold ${
+                          isBlocked ? 'text-[var(--danger)]' : 'text-[var(--brand)]'
+                        }`}
+                      >
+                        {passedCount}/{b.steps.length} passed
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-2.5">
+                      <span className="text-[#6d7774]">Locked recipient</span>
+                      <span className="font-mono font-semibold text-[var(--ink)]">
+                        {shortAddr(b.lockedPayoutAddress)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Compact 5-layer results */}
+                  <ol className="mt-3.5 max-h-44 space-y-2 overflow-y-auto pr-1 text-xs">
+                    {b.steps.map((step) => (
+                      <li key={step.layer} className="flex items-start gap-2">
+                        {step.passed ? (
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                        ) : (
+                          <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
+                        )}
+                        <div className="min-w-0">
+                          <span className="font-semibold text-[var(--ink)]">
+                            Layer {step.layer}: {step.name}
+                          </span>
+                          {!step.passed && (
+                            <p className="mt-0.5 text-[11.5px] text-[var(--danger)]">
+                              {step.detail}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+
+                  {modalState.settlementError && (
+                    <p className="mt-3 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">
+                      {modalState.settlementError}
+                    </p>
+                  )}
+
+                  {/* Footer CTAs */}
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
+                    {isPaid && b.payoutTxHash && (
+                      <a
+                        href={`https://celoscan.io/tx/${b.payoutTxHash}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
+                      >
+                        View receipt on Celoscan <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                    {!isPaid && !isBlocked && (
+                      <button
+                        type="button"
+                        disabled={approvingId === b.id}
+                        onClick={() => void handleApproveAndPay(b.id)}
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27] disabled:opacity-60"
+                      >
+                        Approve &amp; pay {fmtCngn(b.parsedAmountCngnMinor)} cNGN
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalState(null);
+                        scrollToRecentInvoices();
+                      }}
+                      className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors ${
+                        isBlocked
+                          ? 'w-full bg-[var(--ink)] text-white hover:bg-[#232a27]'
+                          : 'border border-[#e2e7e4] bg-white text-[var(--ink)] hover:border-[var(--ink)]'
+                      }`}
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
