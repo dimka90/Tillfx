@@ -89,7 +89,7 @@ export async function POST(
       registryTxHash = onChain.txHash;
       recordProof({
         kind: 'supplier_register',
-        label: `Locked supplier "${parsed.data.name}" on TillFXRegistry (Confirmation of Payee)`,
+        label: `Verified supplier · ${parsed.data.name}`,
         txHash: onChain.txHash,
         attributionTag: onChain.tag,
         recipient: payoutAddress,

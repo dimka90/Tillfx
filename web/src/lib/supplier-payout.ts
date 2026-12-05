@@ -286,20 +286,20 @@ export async function settleSupplierBillOnCelo(params: {
   if (fxTxHash) {
     recordProof({
       kind: 'textile_swap',
-      label: `Textile FX swap ${formatMinorUnits(usdtSpentMinor)} USDT → ${formatMinorUnits(cngnToSend)} cNGN for "${supplier.name}"`,
+      label: `Converted ${formatMinorUnits(usdtSpentMinor)} USDT → ${formatMinorUnits(cngnToSend)} cNGN for ${supplier.name}`,
       txHash: fxTxHash,
       attributionTag: tag,
-      amountLabel: `${formatMinorUnits(usdtSpentMinor)} USDT → ${formatMinorUnits(cngnToSend)} cNGN`,
+      amountLabel: `+₦${Number(formatMinorUnits(cngnToSend)).toLocaleString('en-NG', { maximumFractionDigits: 2 })} cNGN`,
     });
   }
 
   recordProof({
     kind: 'cngn_payout',
-    label: `Paid verified supplier "${supplier.name}" ${formatMinorUnits(cngnToSend)} cNGN (${executionPath})`,
+    label: `Paid ${supplier.name}`,
     txHash: payoutTxHash,
     attributionTag: tag,
     recipient: supplier.payoutAddress,
-    amountLabel: `${formatMinorUnits(cngnToSend)} cNGN`,
+    amountLabel: `-₦${Number(formatMinorUnits(cngnToSend)).toLocaleString('en-NG', { maximumFractionDigits: 2 })} cNGN`,
   });
 
   return {

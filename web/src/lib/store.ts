@@ -157,9 +157,19 @@ const EMPTY_DB: TillFXDatabase = {
  */
 export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
+    id: 'prf_switch_deposit_2000',
+    kind: 'switch_ramp',
+    label: 'Naira bank deposit (₦2,000)',
+    txHash: '0x8ba4084fac7553861e9456ce49a14b2ec08ab12ba1e10ec9905f674c226011dd',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    amountLabel: '+$1.37 USDT',
+    createdAt: '2026-12-05T11:25:19.000Z',
+  },
+  {
     id: 'prf_cngn_payout_lucky',
     kind: 'cngn_payout',
-    label: 'Paid verified supplier "Lucky" 200 cNGN on Celo Mainnet',
+    label: 'Paid Lucky',
     txHash: '0x19be7bd36a8d24385640401fb2c2d5d5e9bdb731e754fb4048bf8eadc59a7a54',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0x06EfA70F3bfaa3aa539D6b7438032b925dFFa878',
@@ -169,7 +179,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_supplier_lucky',
     kind: 'supplier_register',
-    label: 'Locked verified supplier "Lucky" on TillFXRegistry (Confirmation of Payee)',
+    label: 'Verified supplier · Lucky',
     txHash: '0x10d2d519a895a9d07cc0b5f78d010d0552db5ff92e2ca2bf8fee0b48c455d2a7',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0x06EfA70F3bfaa3aa539D6b7438032b925dFFa878',
@@ -178,7 +188,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_shop_monaco',
     kind: 'shop_register',
-    label: 'Anchored shop "Monaco" on TillFXRegistry',
+    label: 'Shop registered · Monaco',
     txHash: '0xdeccabd22453cc11aea27d5c973f4130efe6ed63744d81e0f03fa842529a514f',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
@@ -187,7 +197,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_textile_fx_usdt_cngn',
     kind: 'textile_swap',
-    label: 'Textile FX swap 1 USDT → 1,448.58 cNGN on Celo Mainnet',
+    label: 'Converted 1 USDT → 1,448.58 cNGN',
     txHash: '0x83e73e8cef7ade9beb911f5bdf28f6b13ae47045a4c3f1df780bf9f12c60b5e6',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
@@ -197,7 +207,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_x402_block_84312695',
     kind: 'x402_checkout',
-    label: 'Celo x402 autonomous AI buyer payment settled (Block 84312695)',
+    label: 'AI checkout payment (x402)',
     txHash: '0x1240e30a86a371cced51747d85b93f846fdcc87e95991a7d3778107afa97f196',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
@@ -207,7 +217,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_supplier_kano_beans',
     kind: 'supplier_register',
-    label: 'Locked supplier "Kano Beans Ltd" on TillFXRegistry (Confirmation of Payee)',
+    label: 'Verified supplier · Kano Beans Ltd',
     txHash: '0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
@@ -216,7 +226,7 @@ export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
     id: 'prf_shop_demo_roasters',
     kind: 'shop_register',
-    label: 'Anchored shop "Demo Roasters" on TillFXRegistry',
+    label: 'Shop registered · Demo Roasters',
     txHash: '0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e',
     attributionTag: 'celo_5fd48c169d70',
     recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',

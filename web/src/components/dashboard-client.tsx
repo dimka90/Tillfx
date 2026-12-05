@@ -164,11 +164,39 @@ function formatActivityTime(iso: string): string {
 }
 
 function cleanActivityLabel(label: string): string {
-  return label
+  const cleaned = label
+    .replace(/\s*\((?:tagged_eoa|altana_session|Confirmation of Payee)\)/gi, '')
     .replace(/\s+at\s+0x[a-fA-F0-9]{10,}/g, '')
-    .replace(/\s+on Celo Mainnet$/i, '')
+    .replace(/\s+on\s+TillFXRegistry/gi, '')
+    .replace(/\s+on\s+Celo\s+Mainnet/gi, '')
+    .replace(/"([^"]+)"/g, '$1')
     .replace(/\((\d+\.\d{3,})\)/g, (_, num) => `($${Number(num).toFixed(2)})`)
     .trim();
+
+  const paidMatch = cleaned.match(/^Paid\s+verified\s+supplier\s+(.+?)\s+[\d,.]+\s*cNGN$/i);
+  if (paidMatch) return `Paid ${paidMatch[1].trim()}`;
+
+  const lockedMatch = cleaned.match(/^Locked\s+(?:verified\s+)?supplier\s+(.+)$/i);
+  if (lockedMatch) return `Verified supplier · ${lockedMatch[1].trim()}`;
+
+  const shopMatch = cleaned.match(/^(?:Registered|Anchored)\s+shop\s+(.+)$/i);
+  if (shopMatch) return `Shop registered · ${shopMatch[1].trim()}`;
+
+  const swapMatch = cleaned.match(/^Textile\s+FX\s+swap\s+(.+)$/i);
+  if (swapMatch) return `Converted ${swapMatch[1].trim()}`;
+
+  return cleaned;
+}
+
+function formatActivityAmount(item: ProofItem): { text: string; isOutgoing: boolean } | null {
+  if (!item.amountLabel) return null;
+  const raw = item.amountLabel.trim();
+  const isOutgoing = item.kind === 'cngn_payout' || raw.startsWith('-');
+  if (item.kind === 'cngn_payout' && !raw.startsWith('-')) {
+    const cleaned = raw.replace(/^₦/, '');
+    return { text: `-₦${cleaned}`, isOutgoing: true };
+  }
+  return { text: raw, isOutgoing };
 }
 
 function formatFullReceiptDate(iso?: string): string {
@@ -867,16 +895,26 @@ export function DashboardClient({
                                 </div>
 
                                 <div className="flex shrink-0 items-center gap-2">
-                                  {item.amountLabel ? (
-                                    <span className="tnum font-mono text-[13.5px] font-semibold text-[var(--brand)]">
-                                      {item.amountLabel}
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
-                                      <Check className="h-3 w-3" strokeWidth={2.6} />
-                                      Verified
-                                    </span>
-                                  )}
+                                  {(() => {
+                                    const amt = formatActivityAmount(item);
+                                    if (!amt) {
+                                      return (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
+                                          <Check className="h-3 w-3" strokeWidth={2.6} />
+                                          Verified
+                                        </span>
+                                      );
+                                    }
+                                    return (
+                                      <span
+                                        className={`tnum font-mono text-[13.5px] font-semibold ${
+                                          amt.isOutgoing ? 'text-[var(--ink)]' : 'text-[var(--brand)]'
+                                        }`}
+                                      >
+                                        {amt.text}
+                                      </span>
+                                    );
+                                  })()}
                                   <ChevronRight className="h-4 w-4 text-[#c0c8c4] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ink)]" />
                                 </div>
                               </button>

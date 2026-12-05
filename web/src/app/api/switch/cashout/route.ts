@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { isAddress } from 'viem';
+import { isAddress, type Address, type Hex } from 'viem';
 import { z } from 'zod';
 import { getCurrentMerchant } from '@/lib/auth';
+import { CELO_TOKENS, createCeloPublicClient, requireAttributionTag } from '@/lib/celo';
 import { getAgentAddress } from '@/lib/registry-client';
+import { readStore, recordProof } from '@/lib/store';
 import {
   getSwitchCeloRates,
   getSwitchConfig,
@@ -13,6 +15,38 @@ import {
   listSwitchNigerianBanks,
   resolveSwitchBankAccount,
 } from '@/lib/switch';
+
+const ERC20_TRANSFER_TOPIC =
+  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as const;
+
+async function findRecentIncomingUsdtTx(
+  walletAddress: Address,
+): Promise<{ txHash: Hex; amountUsdt: number } | null> {
+  try {
+    const client = createCeloPublicClient();
+    const latest = await client.getBlockNumber();
+    const fromBlock = latest > 600n ? latest - 600n : 0n;
+    const toTopic = `0x000000000000000000000000${walletAddress.slice(2).toLowerCase()}` as Hex;
+    const logs = await client.request({
+      method: 'eth_getLogs',
+      params: [
+        {
+          address: CELO_TOKENS.USDT.address,
+          fromBlock: `0x${fromBlock.toString(16)}`,
+          toBlock: 'latest',
+          topics: [ERC20_TRANSFER_TOPIC, null, toTopic],
+        },
+      ],
+    });
+    if (!Array.isArray(logs) || logs.length === 0) return null;
+    const last = logs[logs.length - 1] as { transactionHash?: Hex; data?: Hex };
+    if (!last?.transactionHash) return null;
+    const amountUsdt = last.data ? Number(BigInt(last.data)) / 1e6 : 0;
+    return { txHash: last.transactionHash, amountUsdt };
+  } catch {
+    return null;
+  }
+}
 
 const bankActionSchema = z.discriminatedUnion('action', [
   z.object({
@@ -100,6 +134,52 @@ export async function POST(request: NextRequest) {
 
     if (parsed.data.action === 'status') {
       const payment = await getSwitchPaymentStatus(parsed.data.reference);
+      const statusText = String(payment?.status ?? '');
+      if (/complete|success|settled|paid/i.test(statusText)) {
+        const raw = payment as unknown as Record<string, unknown>;
+        const dest = (raw.destination ?? {}) as Record<string, unknown>;
+        const src = (raw.source ?? {}) as Record<string, unknown>;
+        const targetWallet = (getAgentAddress() ??
+          '0xc2eC7f941DA344A70203Efd433185A92641E4C1d') as Address;
+
+        const candidateHash =
+          (typeof raw.tx_hash === 'string' && raw.tx_hash.startsWith('0x') && raw.tx_hash) ||
+          (typeof raw.txHash === 'string' && raw.txHash.startsWith('0x') && raw.txHash) ||
+          (typeof raw.hash === 'string' && raw.hash.startsWith('0x') && raw.hash) ||
+          (typeof dest.tx_hash === 'string' && dest.tx_hash.startsWith('0x') && dest.tx_hash) ||
+          null;
+
+        const rpcMatch = candidateHash ? null : await findRecentIncomingUsdtTx(targetWallet);
+        const txHash = (candidateHash ?? rpcMatch?.txHash ?? null) as Hex | null;
+
+        if (txHash) {
+          const existing = readStore().proofs.some(
+            (p) => p.txHash.toLowerCase() === txHash.toLowerCase(),
+          );
+          if (!existing) {
+            const amountNgn = Number(src.amount ?? raw.amount ?? 0);
+            const amountUsdt =
+              Number(dest.amount ?? 0) || (rpcMatch ? rpcMatch.amountUsdt : 0);
+            const ngnSuffix =
+              Number.isFinite(amountNgn) && amountNgn > 0
+                ? ` (₦${Math.round(amountNgn).toLocaleString('en-NG')})`
+                : '';
+            const usdtLabel =
+              Number.isFinite(amountUsdt) && amountUsdt > 0
+                ? `+$${amountUsdt.toFixed(2)} USDT`
+                : 'Settled';
+
+            recordProof({
+              kind: 'switch_ramp',
+              label: `Naira bank deposit${ngnSuffix}`,
+              txHash,
+              attributionTag: requireAttributionTag(),
+              recipient: targetWallet,
+              amountLabel: usdtLabel,
+            });
+          }
+        }
+      }
       return NextResponse.json({ payment });
     }
 

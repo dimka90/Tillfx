@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       registryTxHash = onChain.txHash;
       recordProof({
         kind: 'shop_register',
-        label: `Registered shop "${parsed.data.name}" on TillFXRegistry`,
+        label: `Shop registered · ${parsed.data.name}`,
         txHash: onChain.txHash,
         attributionTag: onChain.tag,
         recipient: payoutAddress,
