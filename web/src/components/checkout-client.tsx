@@ -1102,7 +1102,7 @@ export function CheckoutClient({
                         Close
                       </button>
                     </div>
-                    <pre className="max-h-56 overflow-auto p-3.5 font-mono text-[10.5px] text-[var(--ink)]">
+                    <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap break-all p-3.5 font-mono text-[10.5px] leading-relaxed text-[var(--ink)]">
                       {JSON.stringify(x402Challenge, null, 2)}
                     </pre>
                   </div>
