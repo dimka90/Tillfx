@@ -118,7 +118,10 @@ export type AgentActionPayload =
       estimatedUsdt: number | null;
       maxAutoPayCngn: number;
       needsOwnerApproval: boolean;
+      billToken: string;
       billPortalUrl: string;
+      description: string;
+      invoiceText: string;
     }
   | {
       type: 'guardrail_blocked';
@@ -232,7 +235,7 @@ Interactive GenUI & tool routing:
 - Direct converting/swapping with an amount ("convert $1 to cngn", "swap 1 usdt to cngn", "swap 1500 cngn to usdt"): call propose_fx_swap immediately.
 - Withdrawing to a Nigerian bank: If bank name AND 10-digit account number are given ("withdraw $10 to OPay 9034234108"), call propose_bank_withdrawal immediately. If bank name or 10-digit account number is missing ("withdraw", "cash out", "help me withdraw"), ALWAYS call open_guided_flow with flow="withdraw".
 - Charging a customer / checkout link: If an amount is given ("make a 5k pay link for coffee"), call create_checkout_link immediately. If NO amount is given ("create a payment link", "help me create a payment link"), ALWAYS call open_guided_flow with flow="checkout".
-- Paying a supplier ("pay Kano Beans 5000"): call propose_supplier_payout.
+- Paying a supplier or paying an attached invoice ("pay Lucky 200", "pay Kano Beans 5000", or when the user attaches a supplier invoice): call propose_supplier_payout immediately with supplier_name, amount_cngn, description, and invoice_text (include the full invoice text verbatim if attached so our 5-layer BillGuard inspects it when the merchant approves).
 
 Formatting rules:
 - Keep replies crisp (1 to 2 short sentences) in clear, friendly Nigerian fintech English.
@@ -345,12 +348,17 @@ const AGENT_TOOLS = [
     function: {
       name: 'propose_supplier_payout',
       description:
-        'Looks up a verified supplier locked on TillFXRegistry and quotes a Textile FX USDT -> cNGN local stablecoin payout.',
+        'Looks up a verified supplier locked on TillFXRegistry and prepares a 5-layer guarded cNGN supplier payout that the merchant can approve and pay directly in chat.',
       parameters: {
         type: 'object',
         properties: {
           supplier_name: { type: 'string', description: 'Name of the registered supplier.' },
           amount_cngn: { type: 'number', description: 'Bill amount in Naira / cNGN.' },
+          description: { type: 'string', description: 'Short invoice item or memo.' },
+          invoice_text: {
+            type: 'string',
+            description: 'Verbatim invoice text if the user pasted or attached an invoice.',
+          },
         },
         required: ['supplier_name', 'amount_cngn'],
       },
@@ -842,10 +850,22 @@ async function runTool(
   if (name === 'propose_supplier_payout') {
     const q = String(args.supplier_name ?? '').trim().toLowerCase();
     const amountCngn = Number(args.amount_cngn ?? 0);
+    const description =
+      String(args.description ?? '').trim() || 'Supplier invoice payout';
+    const rawInvoiceArg = String(args.invoice_text ?? '').trim();
     const activeSuppliers = db.suppliers.filter((s) => s.active);
-    const supplier = activeSuppliers.find(
-      (s) => s.name.toLowerCase().includes(q) || q.includes(s.name.toLowerCase()),
+    let supplier = activeSuppliers.find(
+      (s) =>
+        q.length > 0 &&
+        (s.name.toLowerCase().includes(q) || q.includes(s.name.toLowerCase())),
     );
+    if (!supplier && rawInvoiceArg) {
+      const invLower = rawInvoiceArg.toLowerCase();
+      supplier = activeSuppliers.find((s) => invLower.includes(s.name.toLowerCase()));
+    }
+    if (!supplier && activeSuppliers.length === 1 && (!q || q === 'supplier' || q === 'invoice')) {
+      supplier = activeSuppliers[0];
+    }
 
     if (!supplier) {
       const action: AgentActionPayload = {
@@ -875,6 +895,9 @@ async function runTool(
         ? Number(BigInt(fxPreview.buyAmount)) / 1e6
         : null;
     const maxAutoPayCngn = Number(BigInt(supplier.maxAutoPayCngnMinor)) / 1e6;
+    const invoiceText =
+      rawInvoiceArg ||
+      `Invoice #CHAT-${randomBytes(2).toString('hex').toUpperCase()}\nSupplier: ${supplier.name}\n${description}\nTotal: ₦${amountCngn.toLocaleString('en-NG')}`;
 
     const action: AgentActionPayload = {
       type: 'supplier_payout_proposal',
@@ -884,7 +907,10 @@ async function runTool(
       estimatedUsdt,
       maxAutoPayCngn,
       needsOwnerApproval: amountCngn > maxAutoPayCngn,
+      billToken: supplier.billToken,
       billPortalUrl: `/bill/${supplier.billToken}`,
+      description,
+      invoiceText,
     };
 
     return {
@@ -892,8 +918,9 @@ async function runTool(
         ok: true,
         supplierName: supplier.name,
         amountCngn,
-        estimatedUsdt,
+        maxAutoPayCngn,
         needsOwnerApproval: action.needsOwnerApproval,
+        note: 'Supplier payout approval details are shown directly below. Tell the user to review and tap Approve & pay.',
       },
       action,
     };

@@ -286,10 +286,10 @@ export async function settleSupplierBillOnCelo(params: {
   if (fxTxHash) {
     recordProof({
       kind: 'textile_swap',
-      label: `Textile FX swap ${formatMinorUnits(usdtSpentMinor)} USD₮ → ${formatMinorUnits(cngnToSend)} cNGN for "${supplier.name}"`,
+      label: `Textile FX swap ${formatMinorUnits(usdtSpentMinor)} USDT → ${formatMinorUnits(cngnToSend)} cNGN for "${supplier.name}"`,
       txHash: fxTxHash,
       attributionTag: tag,
-      amountLabel: `${formatMinorUnits(usdtSpentMinor)} USD₮ → ${formatMinorUnits(cngnToSend)} cNGN`,
+      amountLabel: `${formatMinorUnits(usdtSpentMinor)} USDT → ${formatMinorUnits(cngnToSend)} cNGN`,
     });
   }
 

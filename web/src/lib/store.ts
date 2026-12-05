@@ -157,6 +157,34 @@ const EMPTY_DB: TillFXDatabase = {
  */
 export const CANONICAL_MAINNET_PROOFS: ProofRecord[] = [
   {
+    id: 'prf_cngn_payout_lucky',
+    kind: 'cngn_payout',
+    label: 'Paid verified supplier "Lucky" 200 cNGN on Celo Mainnet',
+    txHash: '0x19be7bd36a8d24385640401fb2c2d5d5e9bdb731e754fb4048bf8eadc59a7a54',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0x06EfA70F3bfaa3aa539D6b7438032b925dFFa878',
+    amountLabel: '-₦200 cNGN',
+    createdAt: '2026-12-05T10:54:25.259Z',
+  },
+  {
+    id: 'prf_supplier_lucky',
+    kind: 'supplier_register',
+    label: 'Locked verified supplier "Lucky" on TillFXRegistry (Confirmation of Payee)',
+    txHash: '0x10d2d519a895a9d07cc0b5f78d010d0552db5ff92e2ca2bf8fee0b48c455d2a7',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0x06EfA70F3bfaa3aa539D6b7438032b925dFFa878',
+    createdAt: '2026-12-05T10:49:44.680Z',
+  },
+  {
+    id: 'prf_shop_monaco',
+    kind: 'shop_register',
+    label: 'Anchored shop "Monaco" on TillFXRegistry',
+    txHash: '0xdeccabd22453cc11aea27d5c973f4130efe6ed63744d81e0f03fa842529a514f',
+    attributionTag: 'celo_5fd48c169d70',
+    recipient: '0xc2eC7f941DA344A70203Efd433185A92641E4C1d',
+    createdAt: '2026-12-05T10:47:09.817Z',
+  },
+  {
     id: 'prf_textile_fx_usdt_cngn',
     kind: 'textile_swap',
     label: 'Textile FX swap 1 USDT → 1,448.58 cNGN on Celo Mainnet',
@@ -218,7 +246,9 @@ export function mergeCanonicalProofs(recorded: ProofRecord[]): ProofRecord[] {
   const extras = CANONICAL_MAINNET_PROOFS.filter(
     (p) => !seen.has(p.txHash.toLowerCase()),
   );
-  return [...recorded, ...extras];
+  return [...recorded, ...extras].sort(
+    (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0),
+  );
 }
 
 export function getStorePath(override?: string): string {

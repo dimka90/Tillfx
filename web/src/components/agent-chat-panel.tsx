@@ -70,6 +70,17 @@ interface DepositStatusState {
   error?: string;
 }
 
+interface SupplierPayReceiptState {
+  status: 'loading' | 'done' | 'blocked' | 'cancelled' | 'error';
+  txHash?: string;
+  explorerUrl?: string;
+  amountCngnFormatted?: string;
+  passedChecks?: number;
+  totalChecks?: number;
+  settledAt?: string;
+  error?: string;
+}
+
 function isDepositCompleted(statusLabel?: string): boolean {
   return Boolean(statusLabel && /complete|success|settled|paid/i.test(statusLabel));
 }
@@ -110,6 +121,7 @@ interface SavedChatThread {
   swapStates: Record<string, SwapReceiptState>;
   withdrawStates: Record<string, WithdrawReceiptState>;
   depositStates: Record<string, DepositStatusState>;
+  supplierPayStates?: Record<string, SupplierPayReceiptState>;
 }
 
 const THREADS_STORAGE_KEY = 'tillfx_agent_threads_v1';
@@ -195,6 +207,7 @@ export function AgentChatPanel({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [attachedFile, setAttachedFile] = useState<{ name: string; text: string } | null>(null);
+  const [extractingAttachment, setExtractingAttachment] = useState(false);
   const [sending, setSending] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -202,6 +215,7 @@ export function AgentChatPanel({
   const [swapStates, setSwapStates] = useState<Record<string, SwapReceiptState>>({});
   const [withdrawStates, setWithdrawStates] = useState<Record<string, WithdrawReceiptState>>({});
   const [depositStates, setDepositStates] = useState<Record<string, DepositStatusState>>({});
+  const [supplierPayStates, setSupplierPayStates] = useState<Record<string, SupplierPayReceiptState>>({});
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -260,6 +274,7 @@ export function AgentChatPanel({
           setSwapStates(match.swapStates ?? {});
           setWithdrawStates(match.withdrawStates ?? {});
           setDepositStates(normalizeLoadedDepositStates(match.depositStates));
+          setSupplierPayStates(match.supplierPayStates ?? {});
         }
       }
     } catch {
@@ -285,6 +300,7 @@ export function AgentChatPanel({
       swapStates,
       withdrawStates,
       depositStates,
+      supplierPayStates,
     };
     setThreads((prev) => {
       const next = [updatedThread, ...prev.filter((t) => t.id !== tid)].slice(0, 20);
@@ -296,7 +312,7 @@ export function AgentChatPanel({
       }
       return next;
     });
-  }, [hydrated, activeThreadId, messages, createdAtMap, swapStates, withdrawStates, depositStates]);
+  }, [hydrated, activeThreadId, messages, createdAtMap, swapStates, withdrawStates, depositStates, supplierPayStates]);
 
   // Close Guardrails popover on outside click / Escape
   useEffect(() => {
@@ -359,6 +375,7 @@ export function AgentChatPanel({
     setSwapStates({});
     setWithdrawStates({});
     setDepositStates({});
+    setSupplierPayStates({});
     setHistoryOpen(false);
     try {
       window.sessionStorage.removeItem(ACTIVE_THREAD_KEY);
@@ -375,6 +392,7 @@ export function AgentChatPanel({
     setSwapStates(thread.swapStates ?? {});
     setWithdrawStates(thread.withdrawStates ?? {});
     setDepositStates(normalizeLoadedDepositStates(thread.depositStates));
+    setSupplierPayStates(thread.supplierPayStates ?? {});
     setHistoryOpen(false);
     try {
       window.sessionStorage.setItem(ACTIVE_THREAD_KEY, thread.id);
@@ -402,14 +420,27 @@ export function AgentChatPanel({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setExtractingAttachment(true);
     try {
-      const raw = await file.text();
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/bills/extract', {
+        method: 'POST',
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        appendNotice(json.error ?? 'Could not read uploaded invoice file.');
+        return;
+      }
       setAttachedFile({
-        name: file.name,
-        text: raw.slice(0, 1400).trim(),
+        name: json.fileName ?? file.name,
+        text: String(json.text ?? '').slice(0, 1800).trim(),
       });
     } catch {
-      // Ignore unreadable binary file
+      appendNotice('Could not read uploaded invoice file.');
+    } finally {
+      setExtractingAttachment(false);
     }
   }
 
@@ -435,7 +466,7 @@ export function AgentChatPanel({
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
     };
-  }, [messages, sending, depositStates, swapStates, withdrawStates]);
+  }, [messages, sending, depositStates, swapStates, withdrawStates, supplierPayStates]);
 
   function copyValue(key: string, val: string) {
     void navigator.clipboard.writeText(val);
@@ -730,6 +761,110 @@ export function AgentChatPanel({
     clearDepositPoller(actionKey);
     setDepositStates((prev) => ({ ...prev, [actionKey]: { status: 'cancelled' } }));
     appendNotice(`Cancelled ₦${amountNgn.toLocaleString('en-NG')} deposit.`);
+  }
+
+  async function approveSupplierPayout(
+    actionKey: string,
+    action: Extract<AgentActionPayload, { type: 'supplier_payout_proposal' }>,
+  ) {
+    setSupplierPayStates((prev) => ({ ...prev, [actionKey]: { status: 'loading' } }));
+    try {
+      const billToken =
+        action.billToken || action.billPortalUrl.replace(/^\/bill\//, '');
+      const rawText =
+        action.invoiceText ||
+        `Invoice for ${action.supplierName}\n${action.description || 'Supplier invoice payout'}\nTotal: ₦${action.amountCngn.toLocaleString('en-NG')}`;
+
+      const submitRes = await fetch(`/api/bills/${billToken}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rawText, executeIfApproved: true }),
+      });
+      const submitJson = await submitRes.json();
+      if (!submitRes.ok) {
+        throw new Error(submitJson.error ?? 'Could not inspect supplier invoice.');
+      }
+
+      let bill = submitJson.bill;
+      const steps: Array<{ passed: boolean }> = Array.isArray(bill?.steps) ? bill.steps : [];
+      const passedChecks = steps.filter((s) => s.passed).length;
+
+      if (bill?.verdict === 'blocked_scam') {
+        const reason =
+          (Array.isArray(bill.riskFlags) && bill.riskFlags[0]) ||
+          'Prompt injection or address spoofing detected. Zero funds moved.';
+        setSupplierPayStates((prev) => ({
+          ...prev,
+          [actionKey]: {
+            status: 'blocked',
+            passedChecks,
+            totalChecks: steps.length || 5,
+            error: reason,
+          },
+        }));
+        appendNotice(`Blocked suspicious invoice for ${action.supplierName}. Zero funds moved.`);
+        return;
+      }
+
+      // If over auto-pay limit, merchant explicitly tapped Approve & pay -> chain owner approval
+      if (bill?.status !== 'paid' && bill?.id && bill?.verdict === 'needs_owner_approval') {
+        const approveRes = await fetch(`/api/bills/${billToken}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ billId: bill.id }),
+        });
+        const approveJson = await approveRes.json();
+        if (!approveRes.ok) {
+          throw new Error(approveJson.error ?? 'Supplier payout failed on Celo Mainnet.');
+        }
+        bill = approveJson.bill;
+      } else if (bill?.status !== 'paid' && submitJson.settlementError) {
+        throw new Error(String(submitJson.settlementError));
+      }
+
+      if (bill?.status !== 'paid') {
+        throw new Error('Payout did not complete on Celo Mainnet.');
+      }
+
+      const paidNgn = bill.cngnPaidMinor
+        ? Number(BigInt(bill.cngnPaidMinor)) / 1e6
+        : action.amountCngn;
+      const amountFormatted = `₦${paidNgn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
+      const txHash = bill.payoutTxHash as string | undefined;
+      const explorerUrl = txHash ? `https://celoscan.io/tx/${txHash}` : undefined;
+
+      setSupplierPayStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'done',
+          txHash,
+          explorerUrl,
+          amountCngnFormatted: amountFormatted,
+          passedChecks: passedChecks || 5,
+          totalChecks: steps.length || 5,
+          settledAt: bill.paidAt ?? new Date().toISOString(),
+        },
+      }));
+      appendNotice(
+        `Paid ${action.supplierName} ${amountFormatted} cNGN on Celo`,
+        explorerUrl,
+        'View receipt',
+      );
+      onExecuted?.();
+    } catch (err) {
+      setSupplierPayStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'error',
+          error: err instanceof Error ? err.message : 'Supplier payout failed',
+        },
+      }));
+    }
+  }
+
+  function cancelSupplierPayout(actionKey: string, supplierName: string) {
+    setSupplierPayStates((prev) => ({ ...prev, [actionKey]: { status: 'cancelled' } }));
+    appendNotice(`Cancelled payout to ${supplierName}.`);
   }
 
   function renderAction(msgId: string, idx: number, action: AgentActionPayload) {
@@ -1278,26 +1413,155 @@ export function AgentChatPanel({
     }
 
     if (action.type === 'supplier_payout_proposal') {
+      const st = supplierPayStates[actionKey];
+      const done = st?.status === 'done';
+      const blocked = st?.status === 'blocked';
+      const cancelled = st?.status === 'cancelled';
+
       return (
         <div
           key={actionKey}
-          className="mt-3 w-full max-w-[540px] rounded-[20px] border border-[#eaeceb] bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)]"
+          className={`mt-3 w-full max-w-[540px] overflow-hidden rounded-[20px] border bg-white p-5 shadow-[0_2px_16px_rgba(17,21,20,0.045)] ${
+            blocked
+              ? 'border-[#f5d0cf]'
+              : done
+                ? 'border-[#cde6db]'
+                : 'border-[#eaeceb]'
+          } ${cancelled ? 'opacity-65' : ''}`}
         >
-          <div className="flex items-center justify-between">
-            <p className="text-[14px] font-semibold text-[var(--ink)]">{action.supplierName}</p>
-            <span className="rounded-full bg-[#e7f5ee] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand)]">
-              Verified payee
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                  blocked
+                    ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                    : done
+                      ? 'bg-[#e7f5ee] text-[var(--brand)]'
+                      : 'bg-[#f1f3f2] text-[var(--ink)]'
+                }`}
+              >
+                {blocked ? (
+                  <ShieldAlert className="h-4 w-4" />
+                ) : done ? (
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                ) : (
+                  <ArrowUpRight className="h-4 w-4" />
+                )}
+              </span>
+              <div>
+                <p className="text-[14px] font-semibold text-[var(--ink)]">
+                  {action.supplierName}
+                </p>
+                <p className="text-xs text-[#6d7774]">
+                  {done
+                    ? 'Paid on Celo Mainnet'
+                    : blocked
+                      ? 'Blocked by 5-layer defense'
+                      : cancelled
+                        ? 'Cancelled'
+                        : action.needsOwnerApproval
+                          ? 'Above auto-pay cap · Owner approval'
+                          : 'Verified payee · Ready to pay'}
+                </p>
+              </div>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                blocked
+                  ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                  : 'bg-[#e7f5ee] text-[var(--brand)]'
+              }`}
+            >
+              {blocked
+                ? 'Scam blocked'
+                : done
+                  ? `${st.passedChecks ?? 5}/${st.totalChecks ?? 5} checks`
+                  : 'Verified payee'}
             </span>
           </div>
-          <p className="mt-1 font-mono text-xs text-[#6d7774]">
-            {shortAddr(action.payoutAddress)} · ₦{action.amountCngn.toLocaleString('en-NG')} cNGN
-          </p>
-          <Link
-            href={action.billPortalUrl}
-            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white hover:bg-[#232a27]"
-          >
-            Open Bill Portal <ExternalLink className="h-3 w-3" />
-          </Link>
+
+          <div className="mt-4 space-y-2 border-t border-[#f0f2f1] pt-4 text-[13px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-[var(--ink)]">
+                  {action.description || 'Supplier invoice payout'}
+                </p>
+                <p className="mt-0.5 font-mono text-xs text-[#6d7774]">
+                  Locked wallet: {shortAddr(action.payoutAddress)}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="tnum font-semibold text-[var(--ink)]">
+                  ₦{action.amountCngn.toLocaleString('en-NG')} cNGN
+                </p>
+                <p className="tnum font-mono text-xs text-[#737e7a]">
+                  Cap: ₦{action.maxAutoPayCngn.toLocaleString('en-NG')}
+                </p>
+              </div>
+            </div>
+
+            {done && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#eef8f3] px-3.5 py-2.5 text-xs">
+                <span className="font-medium text-[var(--brand-hover)]">
+                  Settled {st.amountCngnFormatted ?? `₦${action.amountCngn.toLocaleString('en-NG')}`} cNGN ·{' '}
+                  {formatReceiptTime(st.settledAt)}
+                </span>
+                {st.explorerUrl && (
+                  <a
+                    href={st.explorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--brand)] hover:underline"
+                  >
+                    View on Celoscan <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            {blocked && st?.error && (
+              <div className="mt-3 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
+                {st.error}
+              </div>
+            )}
+
+            {st?.status === 'error' && st.error && (
+              <p className="mt-2 text-xs text-[var(--danger)]">{st.error}</p>
+            )}
+          </div>
+
+          {!done && !blocked && !cancelled && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={st?.status === 'loading'}
+                onClick={() => void approveSupplierPayout(actionKey, action)}
+                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27] disabled:opacity-65"
+              >
+                {st?.status === 'loading' ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Inspecting &amp; paying cNGN…
+                  </>
+                ) : (
+                  <>Approve &amp; pay ₦{action.amountCngn.toLocaleString('en-NG')} cNGN</>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={st?.status === 'loading'}
+                onClick={() => cancelSupplierPayout(actionKey, action.supplierName)}
+                className="cursor-pointer rounded-xl border border-[#e2e7e4] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#525c59] transition-colors hover:border-[#cfd6d3] hover:text-[var(--ink)]"
+              >
+                Cancel
+              </button>
+              <Link
+                href={action.billPortalUrl}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#e2e7e4] bg-white px-3 py-2.5 text-xs font-medium text-[#525c59] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+              >
+                Portal <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          )}
         </div>
       );
     }
@@ -1360,11 +1624,17 @@ export function AgentChatPanel({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.md,.json,.csv"
+        accept=".txt,.md,.json,.csv,.pdf,image/png,image/jpeg,image/webp"
         onChange={(e) => void handleFileSelect(e)}
         className="hidden"
       />
-      {attachedFile && (
+      {extractingAttachment && (
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#e3e7e5] bg-white px-3.5 py-1.5 text-xs text-[#525c59] shadow-2xs">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand)]" />
+          Reading invoice file…
+        </div>
+      )}
+      {attachedFile && !extractingAttachment && (
         <div className="mb-2 flex items-center justify-between rounded-full border border-[#e3e7e5] bg-white px-3.5 py-1.5 text-xs text-[var(--ink)] shadow-2xs">
           <span className="truncate font-medium">📎 {attachedFile.name}</span>
           <button
@@ -1380,10 +1650,11 @@ export function AgentChatPanel({
       <div className="flex items-center gap-2 rounded-full border border-[#e3e7e5] bg-white py-2 pl-3.5 pr-2 shadow-[0_4px_22px_rgba(17,21,20,0.06)] transition-all focus-within:border-[#c8d0cc] focus-within:shadow-[0_6px_26px_rgba(17,21,20,0.08)]">
         <button
           type="button"
+          disabled={extractingAttachment}
           onClick={() => fileInputRef.current?.click()}
-          title="Attach supplier invoice (.txt)"
-          aria-label="Attach supplier invoice"
-          className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-[#737e7a] transition-colors hover:bg-[#f3f5f4] hover:text-[var(--ink)]"
+          title="Upload invoice (.pdf, .png, .jpg, .txt)"
+          aria-label="Upload supplier invoice"
+          className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-[#737e7a] transition-colors hover:bg-[#f3f5f4] hover:text-[var(--ink)] disabled:opacity-50"
         >
           <Paperclip className="h-4 w-4" />
         </button>

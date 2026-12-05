@@ -72,6 +72,9 @@ Approved supplier bills convert exact **`USDT → cNGN`** on **Textile FX** (`ap
 | **Shop Anchored (`Demo Roasters`) on `TillFXRegistry`** | `celo_5fd48c169d70` verified ✓ | [`0x26d92074fe62…988a38d5e`](https://celoscan.io/tx/0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e) |
 | **Verified Supplier Locked (`Kano Beans Ltd`, ₦15k cap)** | `celo_5fd48c169d70` verified ✓ | [`0x3697e692e371…c8be03f`](https://celoscan.io/tx/0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f) |
 | **Live Textile FX Swap (`1.00 USDT → 1,448.58 cNGN`)** | `celo_5fd48c169d70` verified ✓ | [`0x83e73e8cef7a…2c60b5e6`](https://celoscan.io/tx/0x83e73e8cef7ade9beb911f5bdf28f6b13ae47045a4c3f1df780bf9f12c60b5e6) |
+| **Independent External Supplier Payout (`200 cNGN` to `Lucky` `0x06Ef…a878`)** | `celo_5fd48c169d70` verified ✓ · 5/5 BillGuard checks | [`0x19be7bd36a8d…59a7a54`](https://celoscan.io/tx/0x19be7bd36a8d24385640401fb2c2d5d5e9bdb731e754fb4048bf8eadc59a7a54) |
+| **External Supplier Locked (`Lucky` `0x06Ef…a878`, ₦500 cap)** | `celo_5fd48c169d70` verified ✓ | [`0x10d2d519a895…455d2a7`](https://celoscan.io/tx/0x10d2d519a895a9d07cc0b5f78d010d0552db5ff92e2ca2bf8fee0b48c455d2a7) |
+| **Shop Anchored (`Monaco`) on `TillFXRegistry`** | `celo_5fd48c169d70` verified ✓ | [`0xdeccabd22453…29a514f`](https://celoscan.io/tx/0xdeccabd22453cc11aea27d5c973f4130efe6ed63744d81e0f03fa842529a514f) |
 | **Live Switch Naira Bank On-Ramp (`₦2,000 → $1.43 USDT`)** | Settled to `0xc2eC…4C1d` ✓ | Live Nigerian bank transfer settled to Celo Mainnet treasury |
 | **Celo Hosted `x402` Gasless AI Buyer Settlement** | Block `84312695` (`0 CELO` buyer gas) ✓ | [`0x1240e30a86a3…afa97f196`](https://celoscan.io/tx/0x1240e30a86a371cced51747d85b93f846fdcc87e95991a7d3778107afa97f196) |
 | **5-Layer Prompt-Injection Scam Defense** | Blocked live (`bill_988d5d2123ff`) ✓ | Rejected `0x9999…dead` via OpenServ `gpt-5.4-mini` + `TillFXRegistry` |

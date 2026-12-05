@@ -355,8 +355,8 @@ export async function inspectSupplierBill(params: {
         : exceedsAutoCap
           ? `Amount (${formatMinorUnits(amountMinor)} cNGN) exceeds auto-pay ceiling (${formatMinorUnits(maxAutoPayMinor)} cNGN) → Escalating for 1-click owner approval.`
           : sessionLive
-            ? `Within auto-pay ceiling (${formatMinorUnits(maxAutoPayMinor)} cNGN) & active Altana session (${activeSession!.id}). Ready for Textile FX USD₮ → cNGN settlement.`
-            : `Within auto-pay ceiling (${formatMinorUnits(maxAutoPayMinor)} cNGN). Ready for tagged Textile FX USD₮ → cNGN settlement.`;
+            ? `Within auto-pay ceiling (${formatMinorUnits(maxAutoPayMinor)} cNGN) & active Altana session (${activeSession!.id}). Ready for Textile FX USDT → cNGN settlement.`
+            : `Within auto-pay ceiling (${formatMinorUnits(maxAutoPayMinor)} cNGN). Ready for tagged Textile FX USDT → cNGN settlement.`;
 
   steps.push({
     layer: 5,
