@@ -606,7 +606,9 @@ async function runTool(
         amountNgn: onramp.amountNgn,
         expectedUsdt: onramp.expectedUsdt ? Number(onramp.expectedUsdt.toFixed(2)) : null,
         convertToCngn,
-        note: 'Transfer details are shown directly in the UI below. Keep your reply to one short plain sentence without repeating UUIDs or raw numbers.',
+        note: convertToCngn
+          ? 'Transfer details are shown directly in the UI below. Once the transfer arrives, TillFX will automatically convert it to cNGN via Textile FX without needing another click. Keep your reply to one short plain sentence without repeating UUIDs or raw numbers.'
+          : 'Transfer details are shown directly in the UI below. Keep your reply to one short plain sentence without repeating UUIDs or raw numbers.',
       },
       action,
     };
@@ -1203,14 +1205,17 @@ async function fallbackRouteMessage(
         actions: res.action ? [res.action] : [],
       };
     }
+    const wantsCngn = /cngn/i.test(lower);
     const res = await runTool(
       'start_naira_deposit',
-      { amount_ngn: amt, convert_to_cngn: /cngn/i.test(lower) },
+      { amount_ngn: amt, convert_to_cngn: wantsCngn },
       ctx,
     );
     return {
       reply: res.action
-        ? 'Your Nigerian bank transfer details are ready below.'
+        ? wantsCngn
+          ? 'Your transfer details are ready below. Once your deposit arrives, TillFX will auto-convert it to cNGN via Textile FX.'
+          : 'Your Nigerian bank transfer details are ready below.'
         : String(res.toolResult.error ?? 'Could not start that deposit right now.'),
       actions: res.action ? [res.action] : [],
     };

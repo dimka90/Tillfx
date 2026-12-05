@@ -65,8 +65,16 @@ interface WithdrawReceiptState {
 }
 
 interface DepositStatusState {
-  status: 'idle' | 'monitoring' | 'completed' | 'cancelled' | 'failed';
+  status: 'idle' | 'monitoring' | 'converting' | 'completed' | 'cancelled' | 'failed';
   label?: string;
+  settledUsdt?: number;
+  autoConvertError?: string;
+  autoSwap?: {
+    sellFormatted: string;
+    buyFormatted: string;
+    txHash: string;
+    explorerUrl?: string;
+  };
   error?: string;
 }
 
@@ -99,7 +107,20 @@ function normalizeLoadedDepositStates(
   for (const [key, val] of Object.entries(states)) {
     if (!val) continue;
     if (val.status === 'completed' || isDepositCompleted(val.label)) {
-      out[key] = { status: 'completed', label: 'Completed' };
+      out[key] = {
+        status: 'completed',
+        label: val.autoSwap ? 'Converted to cNGN' : 'Completed',
+        settledUsdt: val.settledUsdt,
+        autoConvertError: val.autoConvertError,
+        autoSwap: val.autoSwap,
+      };
+    } else if (val.status === 'converting') {
+      out[key] = {
+        status: 'completed',
+        label: 'Completed',
+        settledUsdt: val.settledUsdt,
+        autoConvertError: 'Auto-conversion was interrupted by a refresh — click below to convert.',
+      };
     } else if (val.status === 'cancelled') {
       out[key] = { status: 'cancelled' };
     } else if (val.status === 'failed' || isDepositFailed(val.label)) {
@@ -223,6 +244,11 @@ export function AgentChatPanel({
   const guardrailsPopoverRef = useRef<HTMLDivElement | null>(null);
   const depositPollersRef = useRef<Record<string, number>>({});
   const depositPollTokensRef = useRef<Record<string, number>>({});
+  const scopesRef = useRef<AgentContextScopes>(DEFAULT_AGENT_SCOPES);
+
+  useEffect(() => {
+    scopesRef.current = scopes;
+  }, [scopes]);
 
   function clearAllDepositPollers() {
     for (const id of Object.values(depositPollersRef.current)) {
@@ -654,10 +680,132 @@ export function AgentChatPanel({
     appendNotice('Bank withdrawal cancelled.');
   }
 
+  async function runAutoConvertDepositToCngn(
+    actionKey: string,
+    amountNgn: number,
+    rawUsdtAmount: number,
+  ) {
+    const swapUsdt = Math.floor(rawUsdtAmount * 100) / 100;
+    if (!scopesRef.current.fx) {
+      setDepositStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'completed',
+          label: 'Completed',
+          settledUsdt: rawUsdtAmount || undefined,
+          autoConvertError:
+            'Textile FX permission is turned off in AI access — turn it on and retry below.',
+        },
+      }));
+      appendNotice(
+        `Your ₦${amountNgn.toLocaleString('en-NG')} deposit arrived as USDT. Enable Textile FX in AI access to convert it to cNGN.`,
+      );
+      onExecuted?.();
+      return;
+    }
+
+    if (!Number.isFinite(swapUsdt) || swapUsdt < 1) {
+      setDepositStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'completed',
+          label: 'Completed',
+          settledUsdt: rawUsdtAmount || undefined,
+          autoConvertError:
+            'Textile FX minimum is $1.00 USDT, so this deposit was kept in your USDT balance.',
+        },
+      }));
+      appendNotice(`Your ₦${amountNgn.toLocaleString('en-NG')} deposit settled as USDT.`);
+      onExecuted?.();
+      return;
+    }
+
+    setDepositStates((prev) => ({
+      ...prev,
+      [actionKey]: {
+        status: 'converting',
+        label: 'Converting to cNGN…',
+        settledUsdt: rawUsdtAmount,
+      },
+    }));
+
+    const attemptSwap = async () => {
+      const swapRes = await fetch('/api/fx/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ direction: 'usdt_to_cngn', amount: swapUsdt }),
+      });
+      const swapData = await swapRes.json().catch(() => ({}));
+      return { ok: swapRes.ok, data: swapData };
+    };
+
+    try {
+      let result = await attemptSwap();
+      // If Switch just credited USDT on-chain, wait 2.5s for RPC finality and retry once
+      if (
+        !result.ok &&
+        typeof result.data?.error === 'string' &&
+        /insufficient/i.test(result.data.error)
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+        result = await attemptSwap();
+      }
+
+      if (!result.ok) {
+        throw new Error(String(result.data?.error ?? 'Auto-conversion to cNGN failed.'));
+      }
+
+      const sellFormatted = String(result.data.sellAmountFormatted ?? swapUsdt.toFixed(2));
+      const buyFormatted = String(result.data.buyAmountFormatted ?? '0');
+      const txHash = String(result.data.txHash ?? '');
+      const explorerUrl =
+        typeof result.data.explorerUrl === 'string' ? result.data.explorerUrl : undefined;
+
+      setDepositStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'completed',
+          label: 'Converted to cNGN',
+          settledUsdt: rawUsdtAmount,
+          autoSwap: {
+            sellFormatted,
+            buyFormatted,
+            txHash,
+            explorerUrl,
+          },
+        },
+      }));
+
+      const formattedCngn = Number(buyFormatted).toLocaleString('en-NG', {
+        maximumFractionDigits: 2,
+      });
+      appendNotice(
+        `Your ₦${amountNgn.toLocaleString('en-NG')} deposit arrived and auto-converted ${sellFormatted} USDT → ₦${formattedCngn} cNGN via Textile FX.`,
+        explorerUrl,
+        'View',
+      );
+      onExecuted?.();
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Auto-conversion to cNGN failed.';
+      setDepositStates((prev) => ({
+        ...prev,
+        [actionKey]: {
+          status: 'completed',
+          label: 'Completed',
+          settledUsdt: rawUsdtAmount,
+          autoConvertError: errMsg,
+        },
+      }));
+      appendNotice(
+        `Your ₦${amountNgn.toLocaleString('en-NG')} deposit settled as USDT. Auto-convert to cNGN paused — click Retry on the card below.`,
+      );
+      onExecuted?.();
+    }
+  }
+
   async function pollDepositOnce(
     actionKey: string,
-    reference: string,
-    amountNgn: number,
+    action: Extract<AgentActionPayload, { type: 'deposit_naira' }>,
     token: number,
   ): Promise<'done' | 'continue'> {
     if (depositPollTokensRef.current[actionKey] !== token) return 'done';
@@ -665,7 +813,7 @@ export function AgentChatPanel({
       const res = await fetch('/api/switch/cashout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'status', reference }),
+        body: JSON.stringify({ action: 'status', reference: action.reference }),
       });
       if (depositPollTokensRef.current[actionKey] !== token) return 'done';
       const data = await res.json();
@@ -673,11 +821,22 @@ export function AgentChatPanel({
       const statusLabel = String(data.payment?.status ?? 'AWAITING_DEPOSIT');
       if (isDepositCompleted(statusLabel)) {
         clearDepositPoller(actionKey);
+        const settledUsdt =
+          Number(data.settledUsdt ?? data.payment?.destination?.amount ?? action.expectedUsdt ?? 0) ||
+          0;
+        if (action.convertToCngn) {
+          void runAutoConvertDepositToCngn(actionKey, action.amountNgn, settledUsdt);
+          return 'done';
+        }
         setDepositStates((prev) => ({
           ...prev,
-          [actionKey]: { status: 'completed', label: 'Completed' },
+          [actionKey]: {
+            status: 'completed',
+            label: 'Completed',
+            settledUsdt: settledUsdt || undefined,
+          },
         }));
-        appendNotice(`Your ₦${amountNgn.toLocaleString('en-NG')} deposit is complete.`);
+        appendNotice(`Your ₦${action.amountNgn.toLocaleString('en-NG')} deposit is complete.`);
         onExecuted?.();
         return 'done';
       }
@@ -720,8 +879,7 @@ export function AgentChatPanel({
 
   async function startMonitoringDeposit(
     actionKey: string,
-    reference: string,
-    amountNgn: number,
+    action: Extract<AgentActionPayload, { type: 'deposit_naira' }>,
   ) {
     clearDepositPoller(actionKey);
     const token = depositPollTokensRef.current[actionKey] ?? 1;
@@ -733,7 +891,7 @@ export function AgentChatPanel({
     let attempts = 0;
     const runStep = async () => {
       if (depositPollTokensRef.current[actionKey] !== token) return;
-      const outcome = await pollDepositOnce(actionKey, reference, amountNgn, token);
+      const outcome = await pollDepositOnce(actionKey, action, token);
       if (outcome === 'done' || depositPollTokensRef.current[actionKey] !== token) return;
       attempts += 1;
       if (attempts >= 180) {
@@ -874,9 +1032,11 @@ export function AgentChatPanel({
     if (action.type === 'deposit_naira') {
       const st = depositStates[actionKey];
       const cancelled = st?.status === 'cancelled';
-      const completed = st?.status === 'completed' || isDepositCompleted(st?.label);
-      const monitoring = !cancelled && !completed && st?.status === 'monitoring';
+      const converting = !cancelled && st?.status === 'converting';
+      const completed = !converting && (st?.status === 'completed' || isDepositCompleted(st?.label));
+      const monitoring = !cancelled && !converting && !completed && st?.status === 'monitoring';
       const countdown = formatCountdown(action.expiresAt, nowMs, createdMs);
+      const settledUsdtValue = st?.settledUsdt ?? action.expectedUsdt ?? null;
 
       return (
         <div
@@ -890,34 +1050,49 @@ export function AgentChatPanel({
             <div className="flex items-center gap-3">
               <span
                 className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
-                  completed
+                  completed || converting
                     ? 'bg-[#e7f5ee] text-[var(--brand)]'
                     : 'bg-[#f1f3f2] text-[var(--ink)]'
                 }`}
               >
-                {completed ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <ArrowDownLeft className="h-4 w-4" />}
+                {converting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : completed ? (
+                  <Check className="h-4 w-4" strokeWidth={2.5} />
+                ) : (
+                  <ArrowDownLeft className="h-4 w-4" />
+                )}
               </span>
               <div>
                 <p className="text-[14px] font-semibold text-[var(--ink)]">Deposit</p>
                 <p className="text-xs text-[#6d7774]">
-                  {completed
-                    ? 'Completed'
-                    : cancelled
-                      ? 'Cancelled'
-                      : monitoring
-                        ? 'Monitoring transfer…'
-                        : st?.label
-                          ? st.label
-                          : countdown.expired
-                            ? 'Expired'
-                            : 'Waiting for transfer'}
+                  {converting
+                    ? 'Auto-converting to cNGN…'
+                    : completed
+                      ? st?.autoSwap
+                        ? 'Converted to cNGN'
+                        : 'Completed'
+                      : cancelled
+                        ? 'Cancelled'
+                        : monitoring
+                          ? 'Monitoring transfer…'
+                          : st?.label
+                            ? st.label
+                            : countdown.expired
+                              ? 'Expired'
+                              : 'Waiting for transfer'}
                 </p>
               </div>
             </div>
 
-            {completed ? (
+            {converting ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Converting
+              </span>
+            ) : completed ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f5ee] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
-                <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> Settled
+                <Check className="h-3.5 w-3.5" strokeWidth={2.6} />{' '}
+                {st?.autoSwap ? 'Settled · cNGN' : 'Settled'}
               </span>
             ) : (
               !cancelled && (
@@ -946,33 +1121,96 @@ export function AgentChatPanel({
               </strong>
               . Please do not send money to its account.
             </div>
+          ) : converting ? (
+            <div className="mt-4 flex items-center gap-3 border-t border-[#f0f2f1] pt-4 text-[13px]">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--brand)]" />
+              <div>
+                <p className="font-semibold text-[var(--ink)]">
+                  Deposit received — auto-converting to cNGN
+                </p>
+                <p className="text-xs text-[#6d7774]">
+                  Swapping{' '}
+                  {settledUsdtValue ? `$${settledUsdtValue.toFixed(2)} USDT` : 'settled USDT'} via
+                  Textile FX on Celo Mainnet…
+                </p>
+              </div>
+            </div>
           ) : completed ? (
             <div className="mt-4 space-y-3 border-t border-[#f0f2f1] pt-4 text-[13px]">
-              <div className="flex items-baseline justify-between gap-3">
-                <div>
-                  <p className="font-semibold text-[var(--ink)]">Settled to your Celo wallet</p>
-                  <p className="text-xs text-[#6d7774]">{action.bankName} · Bank transfer</p>
-                </div>
-                <div className="text-right">
-                  <p className="tnum font-semibold text-[var(--brand)]">
-                    {action.expectedUsdt ? `+${action.expectedUsdt.toFixed(2)} USDT` : 'Received'}
-                  </p>
-                  <p className="tnum font-mono text-xs text-[#6d7774]">
-                    ₦{action.amountNgn.toLocaleString('en-NG')}
-                  </p>
-                </div>
-              </div>
-              {action.expectedUsdt && action.expectedUsdt >= 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void sendPrompt(`Convert $${Math.floor(action.expectedUsdt!)} USDT to cNGN`)
-                  }
-                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  Convert ${Math.floor(action.expectedUsdt)} USDT → cNGN on Textile FX
-                </button>
+              {st?.autoSwap ? (
+                <>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-[var(--ink)]">
+                        Auto-converted to cNGN on Celo
+                      </p>
+                      <p className="text-xs text-[#6d7774]">
+                        {action.bankName} → {st.autoSwap.sellFormatted} USDT → Textile FX
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="tnum font-semibold text-[var(--brand)]">
+                        +₦
+                        {Number(st.autoSwap.buyFormatted).toLocaleString('en-NG', {
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        cNGN
+                      </p>
+                      <p className="tnum font-mono text-xs text-[#6d7774]">
+                        ₦{action.amountNgn.toLocaleString('en-NG')}
+                      </p>
+                    </div>
+                  </div>
+                  {st.autoSwap.explorerUrl && (
+                    <a
+                      href={st.autoSwap.explorerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--brand)] hover:underline"
+                    >
+                      View Textile FX receipt ({shortAddr(st.autoSwap.txHash)}){' '}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-[var(--ink)]">Settled to your Celo wallet</p>
+                      <p className="text-xs text-[#6d7774]">{action.bankName} · Bank transfer</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="tnum font-semibold text-[var(--brand)]">
+                        {settledUsdtValue ? `+${settledUsdtValue.toFixed(2)} USDT` : 'Received'}
+                      </p>
+                      <p className="tnum font-mono text-xs text-[#6d7774]">
+                        ₦{action.amountNgn.toLocaleString('en-NG')}
+                      </p>
+                    </div>
+                  </div>
+                  {st?.autoConvertError && (
+                    <p className="rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-xs text-[var(--warn)]">
+                      {st.autoConvertError}
+                    </p>
+                  )}
+                  {action.convertToCngn && settledUsdtValue && settledUsdtValue >= 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void runAutoConvertDepositToCngn(
+                          actionKey,
+                          action.amountNgn,
+                          settledUsdtValue,
+                        )
+                      }
+                      className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27]"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" />
+                      Retry convert ${(Math.floor(settledUsdtValue * 100) / 100).toFixed(2)} USDT → cNGN
+                    </button>
+                  )}
+                </>
               )}
             </div>
           ) : (
@@ -1020,27 +1258,29 @@ export function AgentChatPanel({
                 </button>
               </div>
 
-              {action.convertToCngn && action.expectedCngn && (
+              {action.convertToCngn && (
                 <div className="flex items-center justify-between border-t border-[#f0f2f1] pt-2.5 text-xs">
-                  <span className="text-[#6d7774]">Est. after Textile FX → cNGN</span>
+                  <span className="text-[#6d7774]">Auto-converts to cNGN on arrival</span>
                   <span className="tnum font-mono font-semibold text-[var(--brand)]">
-                    ≈ ₦{action.expectedCngn.toLocaleString('en-NG')} cNGN
+                    {action.expectedCngn
+                      ? `≈ ₦${action.expectedCngn.toLocaleString('en-NG')} cNGN`
+                      : 'Textile FX'}
                   </span>
                 </div>
               )}
             </div>
           )}
 
-          {st?.error && !completed && !cancelled && (
+          {st?.error && !converting && !completed && !cancelled && (
             <p className="mt-2.5 text-xs text-[var(--danger)]">{st.error}</p>
           )}
 
-          {!cancelled && !completed && (
+          {!cancelled && !converting && !completed && (
             <div className="mt-4 flex items-center gap-2">
               <button
                 type="button"
                 disabled={monitoring || countdown.expired}
-                onClick={() => void startMonitoringDeposit(actionKey, action.reference, action.amountNgn)}
+                onClick={() => void startMonitoringDeposit(actionKey, action)}
                 className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--ink)] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#232a27] disabled:opacity-70"
               >
                 {monitoring ? (

@@ -135,6 +135,7 @@ export async function POST(request: NextRequest) {
     if (parsed.data.action === 'status') {
       const payment = await getSwitchPaymentStatus(parsed.data.reference);
       const statusText = String(payment?.status ?? '');
+      let settledUsdt: number | null = null;
       if (/complete|success|settled|paid/i.test(statusText)) {
         const raw = payment as unknown as Record<string, unknown>;
         const dest = (raw.destination ?? {}) as Record<string, unknown>;
@@ -151,6 +152,11 @@ export async function POST(request: NextRequest) {
 
         const rpcMatch = candidateHash ? null : await findRecentIncomingUsdtTx(targetWallet);
         const txHash = (candidateHash ?? rpcMatch?.txHash ?? null) as Hex | null;
+        const resolvedUsdt =
+          Number(dest.amount ?? 0) || (rpcMatch ? rpcMatch.amountUsdt : 0);
+        if (Number.isFinite(resolvedUsdt) && resolvedUsdt > 0) {
+          settledUsdt = resolvedUsdt;
+        }
 
         if (txHash) {
           const existing = readStore().proofs.some(
@@ -158,15 +164,13 @@ export async function POST(request: NextRequest) {
           );
           if (!existing) {
             const amountNgn = Number(src.amount ?? raw.amount ?? 0);
-            const amountUsdt =
-              Number(dest.amount ?? 0) || (rpcMatch ? rpcMatch.amountUsdt : 0);
             const ngnSuffix =
               Number.isFinite(amountNgn) && amountNgn > 0
                 ? ` (₦${Math.round(amountNgn).toLocaleString('en-NG')})`
                 : '';
             const usdtLabel =
-              Number.isFinite(amountUsdt) && amountUsdt > 0
-                ? `+$${amountUsdt.toFixed(2)} USDT`
+              settledUsdt !== null
+                ? `+$${settledUsdt.toFixed(2)} USDT`
                 : 'Settled';
 
             recordProof({
@@ -180,7 +184,7 @@ export async function POST(request: NextRequest) {
           }
         }
       }
-      return NextResponse.json({ payment });
+      return NextResponse.json({ payment, settledUsdt });
     }
 
     if (parsed.data.action === 'deposit') {
