@@ -108,6 +108,11 @@ To pay that order autonomously from an AI agent wallet (with `0 CELO` gas needed
 
 ## Proof (live Celo Mainnet `42220` transactions)
 
+### Named user & real job done
+- **Merchant:** **Monaco** (anchored on-chain in `TillFXRegistry`, [`0xdecc…514f`](https://celoscan.io/tx/0xdeccabd22453cc11aea27d5c973f4130efe6ed63744d81e0f03fa842529a514f))
+- **External supplier (independent wallet):** **Lucky** (`0x06EfA70F3bfaa3aa539D6b7438032b925dFFa878`, locked with `₦500` auto-pay ceiling in [`0x10d2…d2a7`](https://celoscan.io/tx/0x10d2d519a895a9d07cc0b5f78d010d0552db5ff92e2ca2bf8fee0b48c455d2a7))
+- **Real job completed on Celo Mainnet:** Funded treasury via a real **₦2,000 Nigerian bank transfer → +$1.37 USDT** ([`0x8ba4…11dd`](https://celoscan.io/tx/0x8ba4084fac7553861e9456ce49a14b2ec08ab12ba1e10ec9905f674c226011dd)), converted **1.00 USDT → 1,448.58 cNGN** on **Textile FX** ([`0x83e7…b5e6`](https://celoscan.io/tx/0x83e73e8cef7ade9beb911f5bdf28f6b13ae47045a4c3f1df780bf9f12c60b5e6)), passed all 5 BillGuard verification layers on Lucky's submitted invoice, and autonomously settled **200 cNGN** directly to Lucky's locked wallet ([`0x19be…7a54`](https://celoscan.io/tx/0x19be7bd36a8d24385640401fb2c2d5d5e9bdb731e754fb4048bf8eadc59a7a54)) — all under Altana EIP-7702 smart-wallet guardrails ([`0x434b…1245`](https://celoscan.io/tx/0x434be70cbc42666b96cc955a998807d9b62312eaf36ea071085c3c5fd9aa1245), grant [`0x1f47…6973`](https://celoscan.io/tx/0x1f474c8c5f3dced6d320bef6a7feb64f72cf9ffe96435b6d3d32d425f50d6973), revoke [`0x1bed…71b9`](https://celoscan.io/tx/0x1bedefb7e93a842f262e520e84842b38a7df26b1fa02fe90cb6a47a1978571b9)).
+
 Every flow below ran on **Celo Mainnet** with real funds. **8/8** direct transactions pass `@celo/attribution-tags` verification (`pnpm verify:tags`):
 
 | Event | Result / Scope | Check it |
