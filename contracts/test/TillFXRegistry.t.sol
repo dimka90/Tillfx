@@ -136,4 +136,64 @@ contract TillFXRegistryTest {
         vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
         registry.registerSupplier(shopId, supplierId, "Evil Co", attacker, 1_000_000);
     }
+
+    function test_RevokedSupplierCannotRecordSettlement() public {
+        vm.startPrank(owner);
+        registry.registerSupplier(shopId, supplierId, "Kano Beans Ltd", supplierWallet, 15_000_000_000);
+        registry.setSupplierActive(shopId, supplierId, false);
+        vm.stopPrank();
+
+        uint8 supplierKind = registry.KIND_SUPPLIER_PAYOUT();
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.SupplierIsInactive.selector, shopId, supplierId));
+        registry.recordSettlement(
+            shopId,
+            keccak256("revoked-bill-001"),
+            supplierId,
+            cngn,
+            2_000_000_000,
+            supplierWallet,
+            keccak256("fx-revoked"),
+            supplierKind
+        );
+    }
+
+    function test_AttackerCannotHijackShopSettingsOrPause() public {
+        vm.startPrank(owner);
+        registry.registerSupplier(shopId, supplierId, "Kano Beans Ltd", supplierWallet, 15_000_000_000);
+        vm.stopPrank();
+
+        vm.startPrank(attacker);
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
+        registry.updateShopPayout(shopId, attacker);
+
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
+        registry.updateShopTreasury(shopId, attacker);
+
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
+        registry.updateShopAgent(shopId, attacker);
+
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
+        registry.setShopPaused(shopId, true);
+
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.NotShopOwner.selector, attacker));
+        registry.updateSupplier(shopId, supplierId, attacker, type(uint256).max);
+        vm.stopPrank();
+    }
+
+    function test_CustomerCheckoutBlocksRedirectToAttacker() public {
+        uint8 checkoutKind = registry.KIND_CUSTOMER_CHECKOUT();
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(TillFXRegistry.PayeeMismatch.selector, payout, attacker));
+        registry.recordSettlement(
+            shopId,
+            keccak256("checkout-hijack-001"),
+            bytes32(0),
+            usdt,
+            10_000_000,
+            attacker,
+            bytes32(0),
+            checkoutKind
+        );
+    }
 }

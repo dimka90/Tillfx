@@ -7,6 +7,7 @@ TillFX lets local businesses in Nigeria accept customer payments via Nigerian ba
 | | |
 | --- | --- |
 | Live app | https://tillfx.up.railway.app |
+| Demo video | https://youtu.be/eCErMRmk5Q8 |
 | Real mainnet proofs (with Celoscan links) | https://tillfx.up.railway.app/proof |
 | Demo shop (2-line embeddable `checkout.js`) | https://tillfx.up.railway.app/demo-shop |
 | Live ERC-8004 agent card (`#10199`) | https://tillfx.up.railway.app/api/agent-card · [8004scan](https://8004scan.io/agent/42220/10199) |
@@ -140,8 +141,30 @@ Every flow below ran on **Celo Mainnet** with real funds. **8/8** direct transac
 - **Live on Celo Mainnet (`42220`)** at https://tillfx.up.railway.app with real funds and small pilot amounts.
 - **Proven with real money on mainnet:** Switch Nigerian bank on-ramp (`₦2,000 → +$1.37 USDT`), Textile FX `USDT → cNGN` swap, external non-team `200 cNGN` supplier payout (`Lucky`), gasless Celo hosted `x402` checkout (`0 CELO` buyer gas), `TillFXRegistry` shop/supplier locks, ERC-8004 registration, and Altana EIP-7702 delegation + scoped session key grant + 1-tx revoke.
 - **Altana SDK field note:** During mainnet integration, calling `grantSession()` on an EOA that had already sent direct transactions after counterfactual `createWallet()` triggered a stale relay nonce error (`Invalid auth item nonce, expected 14, got 0`). We resolved this cleanly on-chain via a self-sponsored EIP-7702 delegation + `authorize(adminKey)` transaction (`0x434b…1245`), after which live `grantSession` (`0x1f47…6973`) and `revokeSession` (`0x1bed…71b9`) succeeded end-to-end.
-- **Persistence & pilot scope:** App state currently uses an atomic local JSON store (`web/src/lib/store.ts`) seeded with canonical mainnet proofs so Railway restarts preserve verified on-chain history; multi-tenant production scale will migrate to PostgreSQL. `TillFXRegistry.sol` is tested with Foundry (`5/5` passing) and unaudited for large balances.
+- **Persistence & pilot scope:** App state currently uses an atomic local JSON store (`web/src/lib/store.ts`) seeded with canonical mainnet proofs so Railway restarts preserve verified on-chain history; multi-tenant production scale will migrate to PostgreSQL. `TillFXRegistry.sol` is tested with Foundry (`8/8` passing) and unaudited for large balances.
 - **Bank payouts (off-ramp):** Live Switch off-ramp quotes, 367-bank resolution, and 10-digit NUBAN Confirmation of Payee run live against Switch's API; production off-ramp settlement uses Switch's one-time `celo:usdt` deposit address.
+
+---
+
+## Adversarial security verification (zero keys required)
+
+Every security claim above is backed by executable red-team tests that actively attack TillFX's own smart contract, bill-pay pipeline, Altana session policy builder, chat agent guardrails, ERC-8021 tag gate, Textile FX swap builder, and x402 verifier. Run all **20 adversarial checks** (`8/8` Foundry + `12/12` Vitest) locally with one command:
+
+```bash
+pnpm verify:adversarial
+```
+
+| Attack vector tested | Defense enforced in code | Verified by |
+| --- | --- | --- |
+| Prompt-injection invoice redirecting payout to attacker `0x…` | `inspectSupplierBill` (`web/src/lib/bill-guard.ts`) flags injection + foreign `0x` and keeps `lockedPayoutAddress` immutable | `Attack 1` (`web/src/lib/adversarial-security.test.ts`) |
+| Stealth wallet swap with zero prompt-injection keywords | `extractAddresses` + Layer-3 address lock (`web/src/lib/bill-guard.ts`) rejects any `0x` mismatch | `Attack 2` (`web/src/lib/adversarial-security.test.ts`) |
+| Duplicate / mutated-text invoice replay attack | Invoice ref + raw text duplicate guard (`web/src/lib/bill-guard.ts`) + `SettlementAlreadyRecorded` revert (`contracts/src/TillFXRegistry.sol`) | `Attack 3` & `test_RecordSupplierSettlementBlocksAddressSpoofing` |
+| Revoked supplier or paused shop settlement attempt | Layer-1 active status check + `SupplierIsInactive` / `ShopIsPaused` Solidity reverts (`contracts/src/TillFXRegistry.sol`) | `Attack 4`, `test_RevokedSupplierCannotRecordSettlement`, `test_PauseShopAndRevokeSupplier` |
+| Unauthorized caller hijacking shop payout / agent / supplier lock | `onlyShopOwner` (`NotShopOwner`) & `NotAuthorizedRecorder` + `PayeeMismatch` Solidity reverts (`contracts/src/TillFXRegistry.sol`) | `test_AttackerCannotHijackShopSettingsOrPause`, `test_CustomerCheckoutBlocksRedirectToAttacker` |
+| Over-cap invoice exceeding Altana weekly cNGN session limit | Layer-5 session cap check (`web/src/lib/bill-guard.ts`) hard-blocks over-cap bills | `Attack 5` (`web/src/lib/adversarial-security.test.ts`) |
+| Compromised session key attempting raw `USDT.transfer()` drain | `buildTillFXAgentPermissions` (`web/src/lib/altana.ts`) forbids `USDT.transfer()`, `USDT.transferFrom()`, and wildcard `USDT` targets | `Attack 6` (`web/src/lib/adversarial-security.test.ts`) |
+| Chat jailbreak, system-prompt extraction, off-topic abuse, post-refusal hijack, or LLM code leak | 3-layer deterministic chat guardrails (`web/src/lib/agent-guardrails.ts`) + AI access scope toggles | `Attack 7`, `Attack 8`, `Attack 9` (`web/src/lib/adversarial-security.test.ts`) |
+| Untagged mainnet tx, conflicting Textile attribution, or malformed x402 header | Fail-fast `requireAttributionTag` / `appendAttributionTag` (`web/src/lib/celo.ts`), `includeAttribution: false` (`web/src/lib/textile-fx.ts`), `verifyAndSettleOrderX402` (`web/src/lib/x402.ts`) | `Attack 10`, `Attack 11`, `Attack 12` & `pnpm verify:tags` (`8/8`) |
 
 ---
 
@@ -153,16 +176,17 @@ Requires **Node 22+**, **pnpm 10+**, and **Foundry** (for Solidity contract test
 cp .env.example .env
 pnpm install
 
-pnpm test:contracts   # Foundry: 5/5 TillFXRegistry Confirmation of Payee & anti-spoofing tests
-pnpm typecheck        # TypeScript strict check (tsc --noEmit)
-pnpm test             # Vitest: 27/27 unit tests across 9 suites
-pnpm build            # Next.js 16 production build
-pnpm fx:check         # Live Textile FX Celo Mainnet two-way quotes
-pnpm verify:tags      # On-chain ERC-8021 tag audit via @celo/attribution-tags (8/8 passing)
-pnpm dev              # Starts http://localhost:3000
+pnpm verify:adversarial # 20/20 adversarial security checks (8 Foundry + 12 Vitest red-team attacks)
+pnpm test:contracts     # Foundry: 8/8 TillFXRegistry Confirmation of Payee & anti-spoofing tests
+pnpm typecheck          # TypeScript strict check (tsc --noEmit)
+pnpm test               # Vitest: 39/39 unit & adversarial tests across 10 suites
+pnpm build              # Next.js 16 production build
+pnpm fx:check           # Live Textile FX Celo Mainnet two-way quotes
+pnpm verify:tags        # On-chain ERC-8021 tag audit via @celo/attribution-tags (8/8 passing, zero-key)
+pnpm dev                # Starts http://localhost:3000
 ```
 
-GitHub Actions (`.github/workflows/deploy.yml`) runs typecheck, tests, and deploys automatically to Railway on every push to `main`.
+GitHub Actions (`.github/workflows/deploy.yml`) deploys code changes automatically to Railway (`railway up --service tillfx --ci`) on push to `main`.
 
 ---
 

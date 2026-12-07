@@ -10,37 +10,51 @@ import {
   requireAttributionTag,
   verifyTransactionTag,
 } from '../web/src/lib/celo';
-import { readStore } from '../web/src/lib/store';
+import { CANONICAL_MAINNET_PROOFS, readStore, type ProofRecord } from '../web/src/lib/store';
 
 /**
- * Audits Celo Mainnet transactions to verify every single one carries our ERC-8021 tag.
+ * Third-party / protocol-relayed proof kinds whose outer tx is broadcast by an external
+ * relayer or bundler (Celo x402 facilitator, Switch bank hot wallet, Altana EntryPoint)
+ * rather than our direct EOA calldata.
+ */
+const EXTERNAL_RELAY_KINDS = new Set<ProofRecord['kind']>([
+  'x402_checkout',
+  'switch_ramp',
+  'altana_grant',
+  'altana_revoke',
+]);
+
+/**
+ * Audits Celo Mainnet transactions to verify every direct TillFX transaction carries our ERC-8021 tag.
+ * Works zero-config on a fresh clone (defaults to TillFX's canonical tag `celo_5fd48c169d70`).
  * Usage:
- *   pnpm verify:tags                  (audits all recorded proofs + ERC-8004 registration tx)
+ *   pnpm verify:tags                  (audits all 8 canonical direct Celo Mainnet proofs + any new local proofs)
  *   pnpm verify:tags 0xabc... 0xdef... (audits explicit tx hashes)
  */
 async function main() {
-  const expectedTag = requireAttributionTag();
+  const expectedTag = requireAttributionTag(
+    process.env.CELO_ATTRIBUTION_TAG ??
+      process.env.NEXT_PUBLIC_CELO_ATTRIBUTION_TAG ??
+      'celo_5fd48c169d70',
+  );
   const publicClient = createCeloPublicClient();
 
   const cliHashes = process.argv.slice(2).filter((a) => /^0x[0-9a-fA-F]{64}$/.test(a)) as Hex[];
   const storePath = resolveEnvPath(import.meta.dirname, '../web/.data/tillfx-store.json');
   const storeProofs = existsSync(storePath) ? readStore(storePath).proofs : [];
 
-  // x402 facilitator txs are broadcast by Celo's hosted x402.celo.org relayer, not our EOA
-  const selfBroadcastProofs = storeProofs.filter((p) => p.kind !== 'x402_checkout');
+  const directCanonicalProofs = CANONICAL_MAINNET_PROOFS.filter(
+    (p) => !EXTERNAL_RELAY_KINDS.has(p.kind),
+  );
+  const directLocalProofs = storeProofs.filter((p) => !EXTERNAL_RELAY_KINDS.has(p.kind));
 
-  const hashes = new Set<Hex>([
-    ...cliHashes,
-    ...selfBroadcastProofs.map((p) => p.txHash),
-    // Known live ERC-8004 registration tx for Agent #10199
-    '0x2bf89adce47d6739908b0fe7597a47215f1fd4498a9b3f50fc586904d21ac7ac',
-    // Known live TillFXRegistry (Confirmation of Payee) deployment tx
-    '0x258a7dea8150e9498da19a9f54cf16e5d7018edbda2330ce4d110f433bb5689e',
-    // Known live Demo Roasters shop anchor on TillFXRegistry
-    '0x26d92074fe62689ab07134bc34fa2e0a028e45dc17aaa73df8a7484988a38d5e',
-    // Known live Kano Beans Ltd verified supplier lock on TillFXRegistry
-    '0x3697e692e371931a129e35f5be7e47867e8a195373585951462aedc7bc8be03f',
-  ]);
+  const hashes =
+    cliHashes.length > 0
+      ? new Set<Hex>(cliHashes)
+      : new Set<Hex>([
+          ...directCanonicalProofs.map((p) => p.txHash),
+          ...directLocalProofs.map((p) => p.txHash),
+        ]);
 
   let passed = 0;
   let failed = 0;
